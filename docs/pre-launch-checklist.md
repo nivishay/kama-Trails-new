@@ -213,18 +213,29 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
   `src/components/catalog/departure-list.tsx` now links to the page.
   - _2026-10-09 (QA sweep, live-confirmed): `GET /cancellation-policy` returned **404** on
     production — a customer was forced to accept a policy they could not open. Launch-blocking._
-  - _2026-10-10 (DONE): page added (`src/app/cancellation-policy/page.tsx` rendering
-    `src/content/legal/cancellation-policy.md`, same pattern as `/privacy`). Returns **200**
-    locally. Content is a provisional client draft ("we'll change it later") — the day-of /
-    extreme-weather / minimum-registrants wording still needs the client's final text before launch._
-  - **⚠️ REFUND AMOUNT correctness — guarded.** The published fee tiers on the
-    page MUST match the tiers in `computeCancellationCharge` (`src/lib/admin/cancellation.ts`),
-    which computes `refundAmount = paid − fee` on an admin cancel
-    (`src/lib/admin/cancel-booking.ts` → `admin_record_refund`). The fee amounts are now exported
-    constants (`FEE_5_TO_6_DAYS`, `FEE_3_TO_4_DAYS`, `FEE_FULL_REFUND`) and
-    `src/content/legal/cancellation-policy.test.ts` asserts the page copy quotes them, so the two
-    cannot silently diverge. **If the client revises the fee numbers, change the constants (not just
-    the markdown) and bump `POLICY_VERSION` — see the item below.**
+  - _2026-10-10: page added (`src/app/cancellation-policy/page.tsx` rendering
+    `src/content/legal/cancellation-policy.md`, same pattern as `/privacy`). Returns **200**._
+  - _2026-11-14 (UPDATED): replaced with the client's real **"מדיניות השתתפות, תשלום וביטול"**
+    document (full 11-section text) and switched the refund model from fixed ₪-per-participant fees
+    to **percentages**: ≥5 days → full refund minus **10%** registration fee; 72h–5 days → **50%**
+    refund; under 72h → **no refund**; company/departure cancel → **full refund** (#58). Transcribed
+    from a screenshot (Stav's doc), so **two things still need the client's confirmation before
+    launch:** (a) the exact percentages + day boundaries, and (b) **§10 company-cancel** — the source
+    doc's §10 ends with a conflicting "full refund **minus 10%**" line; we implemented **full refund**
+    (matches #58 + §10's opening). Confirm whether a company cancellation should keep the 10% fee._
+  - **⚠️ REFUND AMOUNT correctness — guarded.** The published percentages on the page MUST match the
+    constants in `computeCancellationCharge` (`src/lib/admin/cancellation.ts` →
+    `REGISTRATION_FEE_PERCENT`, `PARTIAL_REFUND_FEE_PERCENT`), which drive `refundAmount = paid − fee`
+    on an admin cancel (`src/lib/admin/cancel-booking.ts` → `admin_record_refund`).
+    `src/content/legal/cancellation-policy.test.ts` asserts the page copy quotes the same percentages,
+    so the two cannot silently diverge. **If the client revises the numbers, change the constants (not
+    just the markdown) and bump `POLICY_VERSION` — see the item below.**
+  - **⚠️ `POLICY_VERSION` bump still owed.** The text changed but `POLICY_VERSION`
+    (`src/lib/consents/waiver.ts`) and the DB `c_policy_version` constant in `book_trip` +
+    `admin_book_private_trip` were **not** bumped — the text is still pre-legal-review and bumping
+    only the app side would break the app↔DB invariant. At launch, with the final Ran-reviewed text,
+    bump **both** together (app constant + a new `book_trip` migration) so stored `policy_version`
+    refs resolve to the exact text each customer agreed to.
 - [ ] **End-to-end payment test** once `NEXT_PUBLIC_SITE_URL` is a public URL: the webhook
   can't reach `localhost`, so the checkout→webhook→confirmed loop is only fully exercisable
   against a deployed preview.
