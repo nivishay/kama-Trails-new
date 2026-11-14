@@ -332,8 +332,16 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
 
 ## Security & data
 
-- [ ] RLS reviewed on every table (run `schema-checker`); anon key can only read what's
-  intended and write nothing it shouldn't.
+- [x] RLS reviewed on every table; anon key can only read what's intended and write nothing it
+  shouldn't. _Verified against prod (`kama_trails`) 2026-11-14: anon reads on payments/bookings/
+  customers/leads/profiles all return `[]`; anon INSERT/UPDATE on trails/departures/bookings/payments
+  blocked by the `is_admin()` RLS write policies (proven with a no-op real-row UPDATE returning `[]`);
+  the confirm path (`record_payment_and_confirm`, `confirm_registration`) and admin RPCs return 401
+  to anon; admin RPCs additionally guard with `is_admin()` internally. Booking/payment invariants
+  (capacity oversell guard, held→confirmed, webhook idempotency = 1 payment row, hold-expiry frees
+  the seat, paid-but-no-seat anomaly) all verified against the live RPCs in a rolled-back transaction.
+  pg_cron jobs `expire-stale-holds` (every min) + `close-past-departures` (daily) active. Residual:
+  Supabase Auth "leaked password protection" is OFF (admin-only login — low priority)._
 - [ ] No secrets in the repo or client bundle; production env vars set in the host.
 - [ ] Customer PII (name/phone/email) is stored/logged only where needed.
 - [x] **Payment-bypass hole on `confirm_registration` closed** (QA sweep 2026-10-09). The
