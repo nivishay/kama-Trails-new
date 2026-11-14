@@ -67,8 +67,13 @@ export function PayForm({
         </div>
 
         <label className="flex items-start gap-2 border-t border-border pt-3">
-          <input type="checkbox" name="consent_marketing" className="mt-1" />
-          <span>אשמח לקבל עדכונים על טיולים חדשים ומבצעים (לא חובה)</span>
+          <input
+            type="checkbox"
+            name="consent_marketing"
+            defaultChecked
+            className="mt-1"
+          />
+          <span>אשמח לקבל עדכונים על טיולים חדשים ומבצעים</span>
         </label>
       </div>
 

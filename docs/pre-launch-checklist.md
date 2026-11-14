@@ -143,6 +143,11 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
 - [ ] **Imported customers default opted-OUT** and are excluded from the Newsletter audience; only
   explicit opt-in is marketable (Israeli anti-spam / חוק הספאם). Have Ran legal-review the opt-in
   flow + copy before any marketing send.
+- [ ] **⚠️ Checkout marketing box is now PRE-TICKED** (Stav's request, 2026-11-14) — reverses the
+  "unticked by default" decision (#56/#59). The booker can untick it, and the `(לא חובה)` label was
+  removed (`src/app/checkout/checkout-form.tsx`, `src/app/checkout/pay/[token]/pay-form.tsx`). A
+  pre-ticked marketing consent is legally risky under חוק הספאם — **Ran must confirm this is
+  acceptable before any marketing send**, or revert to unticked (`defaultChecked` removal).
 - [ ] **Newsletter tool syncs consent both ways** — export only opted-in; an unsubscribe in the tool
   writes back opt-out (#55/#57).
 

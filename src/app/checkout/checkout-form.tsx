@@ -136,13 +136,18 @@ export function CheckoutForm({
           </details>
         </div>
 
-        {/* Newsletter / Marketing Consent (DECISIONS #55/#59): optional, unticked by default,
-            never blocks booking; writes to the Customer, not the booking. */}
+        {/* Newsletter / Marketing Consent (DECISIONS #55/#59): optional, never blocks booking;
+            writes to the Customer, not the booking. Pre-ticked per Stav's request (the booker can
+            untick) — NOTE: this reverses the opt-in-by-default decision; confirm with Ran that a
+            pre-ticked box is acceptable under חוק הספאם before launch (pre-launch checklist). */}
         <label className="flex items-start gap-2 border-t border-border pt-3">
-          <input type="checkbox" name="consent_marketing" className="mt-1" />
-          <span>
-            אשמח לקבל עדכונים על טיולים חדשים ומבצעים (לא חובה)
-          </span>
+          <input
+            type="checkbox"
+            name="consent_marketing"
+            defaultChecked
+            className="mt-1"
+          />
+          <span>אשמח לקבל עדכונים על טיולים חדשים ומבצעים</span>
         </label>
       </div>
 
