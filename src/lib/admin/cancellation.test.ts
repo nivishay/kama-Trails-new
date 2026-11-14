@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computeCancellationCharge,
-  customerFeePerParticipant,
+  customerFeePercent,
   daysUntilDeparture,
 } from "./cancellation";
 
@@ -22,30 +22,25 @@ describe("daysUntilDeparture", () => {
   });
 });
 
-describe("customerFeePerParticipant (#13 tiers)", () => {
-  it("is 0 (full refund) at 7+ days before", () => {
-    expect(customerFeePerParticipant(7)).toBe(0);
-    expect(customerFeePerParticipant(30)).toBe(0);
+describe("customerFeePercent (percentage tiers)", () => {
+  it("is 10% at 5+ days before (registration fee)", () => {
+    expect(customerFeePercent(5)).toBe(10);
+    expect(customerFeePercent(30)).toBe(10);
   });
 
-  it("is 50 at 5–6 days before", () => {
-    expect(customerFeePerParticipant(5)).toBe(50);
-    expect(customerFeePerParticipant(6)).toBe(50);
+  it("is 50% in the 72h–5 day band (3–4 days)", () => {
+    expect(customerFeePercent(3)).toBe(50);
+    expect(customerFeePercent(4)).toBe(50);
   });
 
-  it("is 150 at 3–4 days before", () => {
-    expect(customerFeePerParticipant(3)).toBe(150);
-    expect(customerFeePerParticipant(4)).toBe(150);
-  });
-
-  it("is infinite (full forfeit) within 48 hours", () => {
-    expect(customerFeePerParticipant(2)).toBe(Number.POSITIVE_INFINITY);
-    expect(customerFeePerParticipant(0)).toBe(Number.POSITIVE_INFINITY);
+  it("is 100% (no refund) under 72 hours", () => {
+    expect(customerFeePercent(2)).toBe(100);
+    expect(customerFeePercent(0)).toBe(100);
   });
 });
 
 describe("computeCancellationCharge — customer_request", () => {
-  it("refunds in full 7+ days out", () => {
+  it("keeps a 10% registration fee 5+ days out", () => {
     const charge = computeCancellationCharge({
       departureDate: "2026-09-10", // 9 days
       participants: 3,
@@ -53,24 +48,12 @@ describe("computeCancellationCharge — customer_request", () => {
       reason: "customer_request",
       now: NOW,
     });
-    expect(charge.totalFee).toBe(0);
-    expect(charge.refundAmount).toBe(540);
+    expect(charge.totalFee).toBe(54); // 10% of 540
+    expect(charge.refundAmount).toBe(486);
     expect(charge.fullForfeit).toBe(false);
   });
 
-  it("charges 50 ₪ per participant at 5–6 days out", () => {
-    const charge = computeCancellationCharge({
-      departureDate: "2026-09-06", // 5 days
-      participants: 3,
-      amountPaid: 540,
-      reason: "customer_request",
-      now: NOW,
-    });
-    expect(charge.totalFee).toBe(150); // 3 × 50
-    expect(charge.refundAmount).toBe(390);
-  });
-
-  it("charges 150 ₪ per participant at 3–4 days out", () => {
+  it("refunds 50% in the 72h–5 day band", () => {
     const charge = computeCancellationCharge({
       departureDate: "2026-09-04", // 3 days
       participants: 2,
@@ -78,11 +61,12 @@ describe("computeCancellationCharge — customer_request", () => {
       reason: "customer_request",
       now: NOW,
     });
-    expect(charge.totalFee).toBe(300); // 2 × 150
-    expect(charge.refundAmount).toBe(60);
+    expect(charge.totalFee).toBe(180); // 50% of 360
+    expect(charge.refundAmount).toBe(180);
+    expect(charge.fullForfeit).toBe(false);
   });
 
-  it("forfeits the whole amount within 48 hours", () => {
+  it("forfeits the whole amount under 72 hours", () => {
     const charge = computeCancellationCharge({
       departureDate: "2026-09-02", // 1 day
       participants: 2,
@@ -95,18 +79,17 @@ describe("computeCancellationCharge — customer_request", () => {
     expect(charge.fullForfeit).toBe(true);
   });
 
-  it("never lets the fee exceed what was paid", () => {
-    // 4 participants × 150 = 600 fee, but only 360 was paid.
+  it("rounds the fee to whole agorot", () => {
+    // 10% of 185 = 18.5 → fee 18.5, refund 166.5 (exact two-decimal money).
     const charge = computeCancellationCharge({
-      departureDate: "2026-09-04", // 3 days
-      participants: 4,
-      amountPaid: 360,
+      departureDate: "2026-09-10", // 9 days
+      participants: 1,
+      amountPaid: 185,
       reason: "customer_request",
       now: NOW,
     });
-    expect(charge.totalFee).toBe(360);
-    expect(charge.refundAmount).toBe(0);
-    expect(charge.fullForfeit).toBe(true);
+    expect(charge.totalFee).toBe(18.5);
+    expect(charge.refundAmount).toBe(166.5);
   });
 });
 

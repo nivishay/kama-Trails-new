@@ -1,21 +1,27 @@
-// Cancellation fee + refund math (DECISIONS #13, #15, #58; 7+ day tier decided 2026-09-21).
+// Cancellation fee + refund math (DECISIONS #15/#58). PERCENTAGE model adopted 2026-11-14 from
+// the client's "מדיניות השתתפות, תשלום וביטול" document, superseding the earlier fixed-₪ #13 tiers.
 // Pure and framework-free so it is trivially unit-testable and reused by both the single-booking
 // cancel (2a) and the whole-departure cancel (2b). Money movement (Cardcom refund, ledger row)
 // lives elsewhere — this only decides *how much*.
 
-/** Who initiated the cancel — determines whether the #13 fee tiers apply at all (#58). */
+/** Who initiated the cancel — determines whether the fee tiers apply at all (#58). */
 export type CancellationReason = "customer_request" | "departure_cancelled";
 
 const MS_PER_DAY = 86_400_000;
 
-// #13 canonical tiers, keyed by whole calendar days before departure. A company/departure cancel
-// (#58) never charges a fee — everyone gets a full refund regardless of these tiers.
-// These are the single source of truth for the fee amounts: the customer-facing
-// /cancellation-policy page quotes them, and a test asserts the page copy stays in sync (#31).
-export const FEE_FULL_REFUND = 0; // 7+ days before (decided 2026-09-21)
-export const FEE_5_TO_6_DAYS = 50; // ₪ per participant
-export const FEE_3_TO_4_DAYS = 150; // ₪ per participant
-// Within 48h → "full cost per participant, no refund": the customer forfeits everything paid.
+// Customer-cancellation fee as a PERCENTAGE of the amount paid, by whole calendar days before
+// departure. The policy's "72 שעות" boundary maps to 3 calendar days (matching
+// daysUntilDeparture's granularity). A company/departure cancel (#58) never charges a fee —
+// a full refund regardless of these tiers. These percentages are the single source of truth:
+// the customer-facing /cancellation-policy page quotes them and a test keeps the two in sync.
+export const REGISTRATION_FEE_PERCENT = 10; // ≥5 days before: full refund minus 10% registration fee
+export const PARTIAL_REFUND_FEE_PERCENT = 50; // 72h–5 days before: 50% refund (50% fee)
+export const NO_REFUND_FEE_PERCENT = 100; // under 72h before: no refund (full forfeit)
+
+/** Round a money amount to whole agorot so fee + refund always sum back to the amount paid. */
+function roundMoney(value: number): number {
+  return Math.round(value * 100) / 100;
+}
 
 /** The computed outcome of cancelling a booking: what the company keeps and what the customer gets back. */
 export interface CancellationCharge {
@@ -32,7 +38,7 @@ export interface CancellationCharge {
 export interface CancellationChargeInput {
   /** Departure calendar date, "YYYY-MM-DD". */
   departureDate: string;
-  /** Seats on the booking — the fee is per participant. */
+  /** Seats on the booking. Kept for validation/context; the fee is now a % of the total paid. */
   participants: number;
   /** Total already paid for the booking (from the payments ledger). */
   amountPaid: number;
@@ -60,19 +66,18 @@ export function daysUntilDeparture(departureDate: string, now: Date = new Date()
   return Math.round((toUtcMidnight(departureDate) - todayUtc) / MS_PER_DAY);
 }
 
-/** The #13 per-participant fee for a customer-initiated cancel this many days before departure. */
-export function customerFeePerParticipant(days: number): number {
-  if (days >= 7) return FEE_FULL_REFUND;
-  if (days >= 5) return FEE_5_TO_6_DAYS;
-  if (days >= 3) return FEE_3_TO_4_DAYS;
-  return Number.POSITIVE_INFINITY; // within 48h: full forfeit, handled as a cap on amountPaid
+/** The customer-cancellation fee, as a percent of the amount paid, this many days before departure. */
+export function customerFeePercent(days: number): number {
+  if (days >= 5) return REGISTRATION_FEE_PERCENT; // 10% registration fee
+  if (days >= 3) return PARTIAL_REFUND_FEE_PERCENT; // 50% (the 72h–5 day band)
+  return NO_REFUND_FEE_PERCENT; // under 72h: no refund
 }
 
 /**
  * Decide the fee kept and the amount refunded for a cancellation.
  * - `departure_cancelled` (company cancel): always a full refund, no fee (#58).
- * - `customer_request`: apply the #13 tier by days-before-departure; the fee never exceeds what
- *   was actually paid, and the within-48h tier forfeits the whole amount.
+ * - `customer_request`: apply the percentage tier by days-before-departure; the fee is a
+ *   percentage of what was paid, so it never exceeds it, and the under-72h tier forfeits it all.
  */
 export function computeCancellationCharge(
   input: CancellationChargeInput,
@@ -97,13 +102,13 @@ export function computeCancellationCharge(
     };
   }
 
-  const perParticipant = customerFeePerParticipant(days);
-  // Fee can never exceed what was paid; the within-48h tier (Infinity) collapses to full forfeit.
-  const totalFee = Math.min(amountPaid, perParticipant * participants);
+  const feePercent = customerFeePercent(days);
+  // Fee is a percentage of what was paid; min() guards against any rounding drift above it.
+  const totalFee = Math.min(amountPaid, roundMoney((amountPaid * feePercent) / 100));
   return {
     daysUntilDeparture: days,
     totalFee,
-    refundAmount: amountPaid - totalFee,
+    refundAmount: roundMoney(amountPaid - totalFee),
     fullForfeit: totalFee >= amountPaid && amountPaid > 0,
   };
 }
