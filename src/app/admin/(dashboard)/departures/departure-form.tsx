@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { formatPrice } from "@/lib/format/price";
 import type { DepartureStatus } from "@/lib/catalog/types";
 import type { TrailOption } from "@/lib/admin/departures";
 import type { DepartureFormState } from "./actions";
@@ -62,6 +63,12 @@ export function DepartureForm({
     DepartureFormState,
     FormData
   >(action, {});
+  const [trailId, setTrailId] = useState(initial?.trail_id ?? "");
+
+  // Price is owned by the trail (Stav's request): a public departure inherits it
+  // rather than setting its own. Show the selected trail's price read-only.
+  const selectedTrail = trails.find((trail) => trail.id === trailId);
+  const inheritedPrice = selectedTrail?.price ?? initial?.price ?? null;
 
   return (
     <form action={formAction} className="max-w-lg space-y-4">
@@ -71,7 +78,8 @@ export function DepartureForm({
         <select
           name="trail_id"
           required
-          defaultValue={initial?.trail_id ?? ""}
+          value={trailId}
+          onChange={(event) => setTrailId(event.target.value)}
           className={fieldClass}
         >
           <option value="" disabled>
@@ -105,17 +113,16 @@ export function DepartureForm({
         </Field>
       </div>
 
-      <Field label="מחיר לאדם (₪)">
-        <input
-          type="number"
-          name="price"
-          min={0}
-          step={1}
-          required
-          defaultValue={initial?.price ?? ""}
-          className={fieldClass}
-        />
-      </Field>
+      <div className="rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-sm">
+        <span className="font-medium text-ink">מחיר לאדם: </span>
+        <span className="text-ink">
+          {inheritedPrice === null ? "—" : formatPrice(inheritedPrice)}
+        </span>
+        <span className="mt-1 block text-xs text-muted-foreground">
+          המחיר נקבע במסלול וחל על כל היציאות. לשינוי — ערכו את המחיר בעמוד
+          המסלול.
+        </span>
+      </div>
 
       <div className="grid grid-cols-2 gap-4">
         <Field label="מינימום משתתפים">

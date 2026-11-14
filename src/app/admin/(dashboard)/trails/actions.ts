@@ -116,6 +116,21 @@ export async function updateTrail(
     return { error: translateWriteError(error.message) };
   }
 
+  // Price is owned by the trail and shared by all its public departures (Stav's
+  // request): keep them in sync. Private-trip departures keep their own admin-set
+  // price (#51), and already-confirmed bookings are unaffected — they snapshot
+  // their own price_per_person at booking time.
+  const { error: priceSyncError } = await supabase
+    .from("departures")
+    .update({ price: input.price })
+    .eq("trail_id", id)
+    .eq("is_private", false);
+  if (priceSyncError) {
+    return {
+      error: `עדכון מחיר היציאות של המסלול נכשל: ${priceSyncError.message}`,
+    };
+  }
+
   revalidateTrail(input.slug);
   redirect(TRAILS_PATH);
 }

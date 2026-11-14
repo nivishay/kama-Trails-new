@@ -17,19 +17,21 @@ interface DepartureInput {
   trail_id: string;
   date: string;
   departure_time: string | null;
-  price: number;
   min_capacity: number;
   max_capacity: number;
   status: DepartureStatus;
   registration_closes_at: string | null;
 }
 
-/** Parse + validate the form fields; throws a Hebrew message on invalid input. */
+/**
+ * Parse + validate the form fields; throws a Hebrew message on invalid input.
+ * Price is intentionally NOT read here — a public departure inherits its trail's
+ * price (Stav's request), resolved from the DB at save time, not from the form.
+ */
 function parseDepartureForm(formData: FormData): DepartureInput {
   const trail_id = String(formData.get("trail_id") ?? "").trim();
   const date = String(formData.get("date") ?? "").trim();
   const time = String(formData.get("departure_time") ?? "").trim();
-  const price = Number(formData.get("price"));
   const minCapacity = Number(formData.get("min_capacity"));
   const maxCapacity = Number(formData.get("max_capacity"));
   const status = String(formData.get("status") ?? "open") as DepartureStatus;
@@ -38,7 +40,6 @@ function parseDepartureForm(formData: FormData): DepartureInput {
 
   if (!trail_id) throw new Error("יש לבחור מסלול");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("תאריך לא תקין");
-  if (!Number.isFinite(price) || price < 0) throw new Error("מחיר לא תקין");
   if (!Number.isInteger(minCapacity) || minCapacity < 0) {
     throw new Error("מינימום המשתתפים חייב להיות מספר אי-שלילי");
   }
@@ -57,7 +58,6 @@ function parseDepartureForm(formData: FormData): DepartureInput {
     trail_id,
     date,
     departure_time: time || null,
-    price,
     min_capacity: minCapacity,
     max_capacity: maxCapacity,
     status,
@@ -65,6 +65,25 @@ function parseDepartureForm(formData: FormData): DepartureInput {
       ? israelWallTimeToUtcIso(closesAtLocal)
       : null,
   };
+}
+
+/** The price a public departure inherits from its trail. Throws if the trail is missing. */
+async function resolveTrailPrice(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  trailId: string,
+): Promise<number> {
+  const { data, error } = await supabase
+    .from("trails")
+    .select("price")
+    .eq("id", trailId)
+    .maybeSingle();
+  if (error) {
+    throw new Error(`טעינת מחיר המסלול נכשלה: ${error.message}`);
+  }
+  if (!data) {
+    throw new Error("המסלול שנבחר לא נמצא");
+  }
+  return (data as { price: number }).price;
 }
 
 /** Map known DB constraint violations to friendly Hebrew; keep others visible. */
@@ -87,7 +106,13 @@ export async function createDeparture(
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.from("departures").insert(input);
+  let price: number;
+  try {
+    price = await resolveTrailPrice(supabase, input.trail_id);
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
+  const { error } = await supabase.from("departures").insert({ ...input, price });
   if (error) {
     return { error: translateWriteError(error.message) };
   }
@@ -161,9 +186,15 @@ export async function updateDeparture(
   }
 
   const supabase = await createSupabaseServerClient();
+  let price: number;
+  try {
+    price = await resolveTrailPrice(supabase, input.trail_id);
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
   const { error } = await supabase
     .from("departures")
-    .update(input)
+    .update({ ...input, price })
     .eq("id", id);
   if (error) {
     return { error: translateWriteError(error.message) };

@@ -23,10 +23,13 @@ export interface AdminDeparture {
   is_private: boolean;
 }
 
-/** A trail choice for the departure form's trail picker. */
+/** A trail choice for the departure form's trail picker. Carries the trail's
+ *  price so the form can show the (trail-owned) price a new public departure
+ *  will inherit — departures no longer set their own price (Stav's request). */
 export interface TrailOption {
   id: string;
   name: string;
+  price: number;
 }
 
 /** The editable fields of a single departure (raw row, no availability). */
@@ -67,7 +70,7 @@ export async function getTrailOptions(): Promise<TrailOption[]> {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("trails")
-    .select("id, name")
+    .select("id, name, price")
     .order("sort_order", { ascending: true });
 
   if (error) {
