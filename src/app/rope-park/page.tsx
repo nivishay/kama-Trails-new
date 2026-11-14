@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/layout/page-hero";
 import { ContentSection } from "@/components/content/content-section";
+import { PhotoGallerySection } from "@/components/content/photo-gallery-section";
 import { Button } from "@/components/ui/button";
+import { tripPhotosPublicUrl } from "@/lib/catalog/trail-image";
+import { ROPE_PARK_HERO, ROPE_PARK_PHOTOS } from "@/lib/content/photos";
 
 export const metadata: Metadata = {
   title: "פארק חבלים",
@@ -44,6 +47,7 @@ export default function RopeParkPage() {
         eyebrow="אתגר"
         title="פארק חבלים"
         description="פארקי חבלים ניידים בכל רחבי הארץ."
+        backgroundImage={tripPhotosPublicUrl(ROPE_PARK_HERO)}
       />
 
       <ContentSection>
@@ -88,6 +92,8 @@ export default function RopeParkPage() {
         </ol>
         <p className="mt-4 rounded-lg bg-muted/40 p-4 text-sm">{SAFETY_NOTE}</p>
       </ContentSection>
+
+      <PhotoGallerySection images={ROPE_PARK_PHOTOS} label="פארק חבלים" />
 
       <ContentSection>
         <div className="rounded-xl bg-muted/40 p-8 text-center">

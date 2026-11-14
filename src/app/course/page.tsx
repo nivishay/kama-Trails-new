@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/layout/page-hero";
 import { ContentSection } from "@/components/content/content-section";
+import { PhotoGallerySection } from "@/components/content/photo-gallery-section";
 import { Button } from "@/components/ui/button";
+import { tripPhotosPublicUrl } from "@/lib/catalog/trail-image";
+import { COURSE_HERO, COURSE_PHOTOS } from "@/lib/content/photos";
 
 export const metadata: Metadata = {
   title: "קורס גולש עצמאי",
@@ -70,6 +73,7 @@ export default function CoursePage() {
         eyebrow="הכשרה"
         title="קורס גולש עצמאי"
         description="כלים וידע לצאת לשטח באופן עצמאי ובטוח."
+        backgroundImage={tripPhotosPublicUrl(COURSE_HERO)}
       />
 
       <ContentSection title="מה נותן הקורס?">
@@ -106,6 +110,8 @@ export default function CoursePage() {
           ))}
         </ul>
       </ContentSection>
+
+      <PhotoGallerySection images={COURSE_PHOTOS} label="קורס גולש עצמאי" />
 
       <ContentSection>
         <div className="rounded-xl bg-muted/40 p-8 text-center">

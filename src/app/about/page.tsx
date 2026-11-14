@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/layout/page-hero";
 import { ContentSection } from "@/components/content/content-section";
+import { PhotoGallerySection } from "@/components/content/photo-gallery-section";
 import { Button } from "@/components/ui/button";
+import { tripPhotosPublicUrl } from "@/lib/catalog/trail-image";
+import { ABOUT_HERO, ABOUT_PHOTOS } from "@/lib/content/photos";
 import {
   AUDIENCE_TYPES,
   COMPANY_INTRO_POINTS,
@@ -22,6 +25,7 @@ export default function AboutPage() {
         eyebrow="עלינו"
         title="אודות"
         description="אנחנו חברה ממעלה גמלא, העוסקת בהדרכות וטיולי סנפלינג בכל רחבי הארץ."
+        backgroundImage={tripPhotosPublicUrl(ABOUT_HERO)}
       />
 
       <ContentSection title='נעים מאוד!! אנחנו צוות "שבילי קמה"' centered>
@@ -29,6 +33,9 @@ export default function AboutPage() {
           <p key={point}>{point}</p>
         ))}
       </ContentSection>
+
+      <PhotoGallerySection images={ABOUT_PHOTOS} />
+
 
       <ContentSection title="למי סנפלינג מיועד?" centered>
         <p>במהלך השנים צברנו ניסיון בהדרכת סנפלינג לכל הגילאים:</p>

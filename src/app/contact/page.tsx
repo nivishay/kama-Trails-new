@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { PageHero } from "@/components/layout/page-hero";
+import { PhotoGallerySection } from "@/components/content/photo-gallery-section";
 import { SocialLinks } from "@/components/layout/social-links";
+import { tripPhotosPublicUrl } from "@/lib/catalog/trail-image";
+import { CONTACT_HERO, TESTIMONIALS_PHOTOS } from "@/lib/content/photos";
 import { CONTACT } from "@/lib/site";
 import { ContactForm } from "./contact-form";
 
@@ -14,6 +17,7 @@ export default function ContactPage() {
         eyebrow="נשמח לשמוע מכם"
         title="צור קשר"
         description="לכל שאלה על טיול, קבוצה או תאריך — דברו איתנו."
+        backgroundImage={tripPhotosPublicUrl(CONTACT_HERO)}
       />
       <div className="mx-auto max-w-3xl px-4 py-16">
         <ul className="space-y-4 text-ink">
@@ -42,6 +46,7 @@ export default function ContactPage() {
           <ContactForm />
         </div>
       </div>
+      <PhotoGallerySection images={TESTIMONIALS_PHOTOS} />
     </div>
   );
 }
