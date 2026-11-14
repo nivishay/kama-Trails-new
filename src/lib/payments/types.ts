@@ -52,6 +52,13 @@ export interface RefundRequest {
   providerRef: string;
   /** Amount to return, in shekels. May be less than the original charge (a partial refund). */
   amount: number;
+  /**
+   * True only when `amount` equals the FULL original charge (no cancellation fee kept). Lets the
+   * provider fall back to a void/cancel if a credit is declined (card networks refuse crediting an
+   * un-settled same-day charge). A void reverses the whole charge, so it is only valid for a full
+   * refund — never set this for a partial refund, or the void would also return the kept fee.
+   */
+  voidFallback?: boolean;
 }
 
 /** Normalized outcome of a refund attempt. */
@@ -60,6 +67,8 @@ export interface RefundResult {
   success: boolean;
   /** The refund transaction's id at the provider, when one was returned. */
   providerRef: string | null;
+  /** True when the money was returned by voiding the original charge rather than a credit. */
+  voided?: boolean;
 }
 
 export interface PaymentProvider {

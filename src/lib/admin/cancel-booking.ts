@@ -68,9 +68,12 @@ export async function cancelBookingWithRefund(
       throw new Error("לא נמצאה עסקת חיוב להחזר — יש לטפל בהחזר ידנית");
     }
     const provider = getPaymentProvider();
+    // A full refund (no fee kept) may fall back to a void if the credit is declined on a same-day
+    // charge; a partial refund cannot (a void would return the kept fee), so it stays credit-only.
     const result = await provider.refund({
       providerRef: claim.charge_provider_ref,
       amount: charge.refundAmount,
+      voidFallback: charge.totalFee === 0,
     });
     if (!result.success) {
       throw new Error("ההחזר נדחה על ידי חברת הסליקה");

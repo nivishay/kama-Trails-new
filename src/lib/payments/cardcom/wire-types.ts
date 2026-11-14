@@ -65,14 +65,20 @@ export interface CardcomDocumentInfo {
 
 /**
  * Request body for POST /api/v11/Transactions/RefundByTransactionId. Unlike LowProfile/Create
- * (API-name auth), the refund endpoint authenticates with ApiName + ApiPassword. `PartialSum`
- * refunds an exact amount (we always set it so the refund equals paid − cancellation fee).
+ * (API-name auth), the refund endpoint authenticates with ApiName + ApiPassword.
+ * - A **credit/refund (זיכוי)**: `CancelOnly=false` + `PartialSum` = the exact amount to return
+ *   (paid − cancellation fee). Card networks decline a credit on an un-settled same-day charge.
+ * - A **void/cancel (ביטול עסקה)**: `CancelOnly=true`, no `PartialSum` — reverses the WHOLE original
+ *   charge. The only path that clears a same-day charge, but it can't return a partial amount.
  */
 export interface CardcomRefundRequest {
   ApiName: string;
   ApiPassword: string;
   TransactionId: number;
-  PartialSum: number;
+  /** Exact amount for a partial credit. Omitted for a void (which reverses the full charge). */
+  PartialSum?: number;
+  /** When true, void the whole transaction instead of issuing a credit. */
+  CancelOnly: boolean;
   AllowMultipleRefunds: boolean;
 }
 

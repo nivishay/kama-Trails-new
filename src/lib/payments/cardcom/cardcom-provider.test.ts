@@ -14,6 +14,21 @@ function stubFetch(payload: unknown, { ok = true, status = 200 } = {}) {
   );
 }
 
+/** A fetch stub that returns each payload in turn across successive calls (for the void fallback). */
+function stubFetchSequence(...payloads: unknown[]) {
+  let call = 0;
+  return vi.fn(async () => {
+    const payload = payloads[Math.min(call, payloads.length - 1)];
+    call += 1;
+    return { ok: true, status: 200, json: async () => payload } as Response;
+  });
+}
+
+function bodyOfCall(fetchFn: ReturnType<typeof stubFetch>, index: number) {
+  const [, init] = fetchFn.mock.calls[index] as unknown as [string, RequestInit];
+  return JSON.parse(init.body as string);
+}
+
 function makeProvider(
   fetchFn: ReturnType<typeof stubFetch>,
   apiPassword?: string,
@@ -178,9 +193,56 @@ describe("CardcomProvider.refund", () => {
       ApiPassword: "secret-pass",
       TransactionId: 987654, // provider_ref text → integer
       PartialSum: 390, // refund exactly paid − fee
+      CancelOnly: false, // a credit, not a void
       AllowMultipleRefunds: false,
     });
-    expect(result).toEqual({ success: true, providerRef: "555" });
+    expect(result).toEqual({ success: true, providerRef: "555", voided: false });
+  });
+
+  it("falls back to a void (CancelOnly) when a full refund's credit is declined", async () => {
+    // Credit declined (same-day card-company refusal), then the void succeeds.
+    const fetchFn = stubFetchSequence(
+      { ResponseCode: 60000004, Description: "declined by credit company" },
+      { ResponseCode: 0, NewTranzactionId: 777 },
+    );
+    const result = await makeProvider(fetchFn, "secret-pass").refund({
+      providerRef: "987654",
+      amount: 200,
+      voidFallback: true, // full refund (no fee kept)
+    });
+
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    // First call = credit with the amount; second = void with no PartialSum.
+    expect(bodyOfCall(fetchFn, 0)).toMatchObject({ CancelOnly: false, PartialSum: 200 });
+    const voidBody = bodyOfCall(fetchFn, 1);
+    expect(voidBody.CancelOnly).toBe(true);
+    expect(voidBody.PartialSum).toBeUndefined();
+    expect(result).toEqual({ success: true, providerRef: "777", voided: true });
+  });
+
+  it("does NOT void a partial refund that is declined (would return the kept fee)", async () => {
+    const fetchFn = stubFetch({ ResponseCode: 60000004, Description: "declined" });
+    await expect(
+      makeProvider(fetchFn, "secret-pass").refund({
+        providerRef: "987654",
+        amount: 90, // partial (fee kept) — voidFallback omitted
+      }),
+    ).rejects.toThrow(/RefundByTransactionId failed.*declined/);
+    expect(fetchFn).toHaveBeenCalledTimes(1); // no void attempt
+  });
+
+  it("throws with both codes when the credit and the void fallback both fail", async () => {
+    const fetchFn = stubFetchSequence(
+      { ResponseCode: 60000004, Description: "credit declined" },
+      { ResponseCode: 6, Description: "already settled" },
+    );
+    await expect(
+      makeProvider(fetchFn, "secret-pass").refund({
+        providerRef: "987654",
+        amount: 200,
+        voidFallback: true,
+      }),
+    ).rejects.toThrow(/credit.*60000004.*void.*6.*already settled/);
   });
 
   it("throws when no refund credential is configured", async () => {

@@ -26,6 +26,19 @@ const CHECKOUT_LANGUAGE = "he";
 const TAX_INVOICE_AND_RECEIPT = "TaxInvoiceAndReceipt";
 const RECEIPT_QUANTITY = 1;
 
+/** Normalize a successful Cardcom refund/void response into our neutral RefundResult. */
+function toRefundResult(
+  response: CardcomRefundResponse,
+  voided: boolean,
+): RefundResult {
+  const refundRef = response.NewTranzactionId ?? response.TranzactionId ?? null;
+  return {
+    success: true,
+    providerRef: refundRef != null ? String(refundRef) : null,
+    voided,
+  };
+}
+
 export interface CardcomConfig {
   terminalNumber: number;
   apiName: string;
@@ -127,7 +140,8 @@ export class CardcomProvider implements PaymentProvider {
   }
 
   async refund(request: RefundRequest): Promise<RefundResult> {
-    if (!this.apiPassword) {
+    const apiPassword = this.apiPassword;
+    if (!apiPassword) {
       throw new Error(
         "Cardcom refunds require CARDCOM_API_PASSWORD — refund credential is not configured.",
       );
@@ -144,27 +158,41 @@ export class CardcomProvider implements PaymentProvider {
       throw new Error(`Refund amount must be positive, got ${request.amount}.`);
     }
 
-    const body: CardcomRefundRequest = {
-      ApiName: this.apiName,
-      ApiPassword: this.apiPassword,
-      TransactionId: transactionId,
-      // Always explicit: refund exactly (paid − cancellation fee) shekels.
-      PartialSum: request.amount,
-      AllowMultipleRefunds: false,
-    };
+    const postRefund = (extra: Partial<CardcomRefundRequest>) =>
+      this.post<CardcomRefundResponse>(REFUND_PATH, {
+        ApiName: this.apiName,
+        ApiPassword: apiPassword,
+        TransactionId: transactionId,
+        CancelOnly: false,
+        AllowMultipleRefunds: false,
+        ...extra,
+      } satisfies CardcomRefundRequest);
 
-    const result = await this.post<CardcomRefundResponse>(REFUND_PATH, body);
-    if (result.ResponseCode !== CARDCOM_SUCCESS_CODE) {
+    // Primary attempt: a credit/refund (זיכוי) for the exact amount (paid − cancellation fee).
+    const credit = await postRefund({ PartialSum: request.amount });
+    if (credit.ResponseCode === CARDCOM_SUCCESS_CODE) {
+      return toRefundResult(credit, false);
+    }
+
+    // A credit is declined on an un-settled same-day charge. Reverse it with a VOID instead — but
+    // only for a FULL refund (voidFallback), because a void cancels the WHOLE charge and can't keep
+    // a partial cancellation fee. For a partial refund we surface the decline for manual handling.
+    if (request.voidFallback) {
+      const voided = await postRefund({ CancelOnly: true });
+      if (voided.ResponseCode === CARDCOM_SUCCESS_CODE) {
+        return toRefundResult(voided, true);
+      }
       throw new Error(
-        `Cardcom RefundByTransactionId failed (ResponseCode ${result.ResponseCode}: ` +
-          `${result.Description ?? "no description"})`,
+        `Cardcom refund failed — credit (ResponseCode ${credit.ResponseCode}: ` +
+          `${credit.Description ?? "no description"}) and void fallback (ResponseCode ` +
+          `${voided.ResponseCode}: ${voided.Description ?? "no description"}) both rejected.`,
       );
     }
-    const refundRef = result.NewTranzactionId ?? result.TranzactionId ?? null;
-    return {
-      success: true,
-      providerRef: refundRef != null ? String(refundRef) : null,
-    };
+
+    throw new Error(
+      `Cardcom RefundByTransactionId failed (ResponseCode ${credit.ResponseCode}: ` +
+        `${credit.Description ?? "no description"})`,
+    );
   }
 
   private async post<T>(path: string, body: unknown): Promise<T> {
