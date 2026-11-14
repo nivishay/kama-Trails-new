@@ -125,6 +125,25 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
     launch: run a real book→confirm→cancel-with-refund on `198493` in test mode and confirm a
     `kind='refund'` row lands + money returns.** If 671 recurs on 198493, Cardcom must enable the
     refund/cancel API permission for Kama's API user._
+  - _2026-11-14 (live `198493` test): **Payment end-to-end VERIFIED** — a real ₪1 charge on the live
+    terminal confirmed the full chain (book → Cardcom → webhook `GetLpResult` pull-verify → `confirmed`
+    → `payments` row `succeeded`, provider_ref `270117633`). **But the cancel-with-refund was DECLINED
+    by the card company: `ResponseCode 60000004` "העסקה קיבלה סירוב מחברת האשראי".** The API
+    authenticated (no 671 this time — `CARDCOM_API_PASSWORD` works on 198493), so this is NOT a
+    permission/code bug — the card network refused the **credit (זיכוי)**. Near-certain cause: a
+    **same-day/unsettled** transaction must be **voided (ביטול עסקה)**, not credited; a credit only
+    clears after batch settlement. **Launch implications:** (1) for a same-day admin cancel the refund
+    path should attempt a **void** (or retry the credit post-settlement) rather than fail; evaluate a
+    `Transactions/CancelTransaction`-style call for unsettled charges. (2) The two-phase flow leaves the
+    booking **cancelled-but-unrefunded** on decline (by design, loud error) — the admin must then void
+    the charge in the Cardcom dashboard by hand. Test ₪1 tx `270117633` still needs a manual void to
+    return the money._
+  - _2026-11-14: **Receipt/document not captured** — the confirming `payments` row has
+    `document_number`/`document_url` = null, so `GetLpResult` returned no `DocumentInfo` (#36). Confirm
+    whether a חשבונית מס/קבלה email actually reached the customer; if not, terminal `198493` likely
+    needs the **documents/invoicing module enabled** (DECISIONS #36 dependency). Also note `cardtest26`
+    (terminal 1000) is now **blocked by Cardcom — `ResponseCode 605`**, so the public sandbox is
+    unusable; Kama testing must use `198493` (test mode for no-charge)._
 - [ ] **Partial-cancel (design 2c) deferred** — dropping *some* participants from a booking is not in
   the decided action set (#53); revisit only if Stav needs it. Tracked in `docs/admin-redesign-plan.md`.
 
