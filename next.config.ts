@@ -20,6 +20,13 @@ const nextConfig: NextConfig = {
   turbopack: { root: __dirname },
   // Don't let `next dev` append its agent-rules block to our CLAUDE.md.
   agentRules: false,
+  async redirects() {
+    return [
+      // The "טיולי סנפלינג" page duplicated the trails catalogue, so it was
+      // removed; send its URL to the catalogue (permanent — no SEO equity lost).
+      { source: "/rappelling", destination: "/trails", permanent: true },
+    ];
+  },
   images: {
     // Trail images live on base44 media (seed data) and Supabase Storage (admin uploads).
     // The Supabase host is env-driven so prod and the preview sandbox each serve from

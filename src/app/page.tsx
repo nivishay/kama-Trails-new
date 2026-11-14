@@ -26,55 +26,62 @@ function Hero({
   posterSrc?: string | null;
 }) {
   return (
-    <section className="relative flex min-h-[560px] items-center overflow-hidden text-ink-foreground">
-      {videoSrc ? (
-        <HeroVideo src={videoSrc} poster={posterSrc ?? undefined} />
-      ) : (
-        posterSrc && (
-          <Image
-            src={posterSrc}
-            alt=""
-            fill
-            sizes="100vw"
-            className="z-0 object-cover"
-            priority
-          />
-        )
-      )}
-      <div className="relative z-20 mx-auto w-full max-w-6xl px-4 text-right [text-shadow:0_2px_12px_rgba(0,0,0,0.7)]">
-        <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-primary/90 px-4 py-1.5 text-sm font-medium text-primary-foreground">
-          <ShieldCheck className="size-4" />
-          מוסמכים ומבוטחים · משרד התרבות והספורט
-        </span>
-        <h1 className="text-6xl font-bold tracking-tight sm:text-7xl">
-          שבילי קמה
-        </h1>
-        <p className="mt-4 text-3xl font-semibold text-primary sm:text-4xl">
-          טיולי סנפלינג ואתגר
-        </p>
-        <p className="mt-3 text-lg text-ink-foreground/90 sm:text-xl">
-          לארגונים · בתי ספר · טיולי זוגות ומשפחות
-        </p>
-        <div className="mt-8 flex flex-wrap justify-end gap-3">
-          <Button asChild variant="primary" size="lg">
-            <Link href="/trails">
-              לטיולים שלנו
-              <ArrowLeft className="size-4" />
-            </Link>
-          </Button>
-          {/* Private/group trips have no public catalog — the CTA opens a lead
-              request. Styled as a solid light button so it stands apart from the
-              lime "open trips" path on the dark hero. */}
-          <Button
-            asChild
-            size="lg"
-            className="bg-ink-foreground text-ink hover:bg-white"
-          >
-            <Link href="/contact">
-              <Users className="size-4" />
-              להזמנת טיול פרטי
-            </Link>
-          </Button>
+    <section className="overflow-hidden bg-ink text-ink-foreground">
+      <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 lg:grid-cols-2 lg:py-24">
+        {/* Video first in DOM → right-hand column in RTL (Stav's request #2). */}
+        <div className="relative aspect-video overflow-hidden rounded-2xl shadow-2xl ring-1 ring-white/10 lg:aspect-[4/5]">
+          {videoSrc ? (
+            <HeroVideo src={videoSrc} poster={posterSrc ?? undefined} />
+          ) : (
+            posterSrc && (
+              <Image
+                src={posterSrc}
+                alt=""
+                fill
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="object-cover"
+                priority
+              />
+            )
+          )}
+        </div>
+
+        {/* Content → left-hand column in RTL. Oversized headings fill the view. */}
+        <div className="text-right">
+          <span className="mb-5 inline-flex items-center gap-2 rounded-full bg-primary/90 px-4 py-1.5 text-sm font-medium text-primary-foreground">
+            <ShieldCheck className="size-4" />
+            מוסמכים ומבוטחים · משרד התרבות והספורט
+          </span>
+          <h1 className="text-7xl font-bold tracking-tight sm:text-8xl">
+            שבילי קמה
+          </h1>
+          <p className="mt-4 text-4xl font-semibold text-primary sm:text-5xl">
+            טיולי סנפלינג ואתגר
+          </p>
+          <p className="mt-4 text-xl text-ink-foreground/90 sm:text-2xl">
+            לארגונים · בתי ספר · טיולי זוגות ומשפחות
+          </p>
+          <div className="mt-8 flex flex-wrap justify-end gap-3">
+            <Button asChild variant="primary" size="lg">
+              <Link href="/trails">
+                לטיולים שלנו
+                <ArrowLeft className="size-4" />
+              </Link>
+            </Button>
+            {/* Private/group trips have no public catalog — the CTA opens a lead
+                request. Solid light button so it stands apart from the lime
+                "open trips" path on the dark hero. */}
+            <Button
+              asChild
+              size="lg"
+              className="bg-ink-foreground text-ink hover:bg-white"
+            >
+              <Link href="/contact">
+                <Users className="size-4" />
+                להזמנת טיול פרטי
+              </Link>
+            </Button>
+          </div>
         </div>
       </div>
     </section>

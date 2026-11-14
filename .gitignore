@@ -6,6 +6,10 @@
 
 # Local tooling / editor
 .claude/settings.local.json
+.claude/worktrees/
+
+# Large meeting media (keep docs/text, not raw video)
+meetings_docs/*.mp4
 
 # Dependencies & build output
 node_modules/

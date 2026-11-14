@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ChevronLeft } from "lucide-react";
+import { ArrowLeft, ChevronLeft, Gauge, Package, Wallet } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import {
   getDeparturesForTrail,
   getTrailBySlug,
@@ -60,18 +61,61 @@ function TrailLead({ title, body }: { title: string; body: string | null }) {
   );
 }
 
-/** A bordered info card for the shorter detail sections, laid out in a grid so
- *  they fill the content width instead of stacking into a sparse tall column. */
-function TrailInfoCard({ title, body }: { title: string; body: string | null }) {
+/** Colour themes for the three trail info cards, so "equipment / difficulty /
+ *  what's included" each read as a distinct, scannable block (Stav's request #12). */
+const INFO_TONES = {
+  gear: {
+    Icon: Package,
+    card: "border-sky-200 bg-sky-50",
+    chip: "bg-sky-100 text-sky-700",
+    title: "text-sky-900",
+  },
+  audience: {
+    Icon: Gauge,
+    card: "border-amber-200 bg-amber-50",
+    chip: "bg-amber-100 text-amber-700",
+    title: "text-amber-900",
+  },
+  included: {
+    Icon: Wallet,
+    card: "border-emerald-200 bg-emerald-50",
+    chip: "bg-emerald-100 text-emerald-700",
+    title: "text-emerald-900",
+  },
+} satisfies Record<
+  string,
+  { Icon: LucideIcon; card: string; chip: string; title: string }
+>;
+
+/** A colour-themed info card for the shorter detail sections, laid out in a grid
+ *  so they fill the content width instead of stacking into a sparse tall column. */
+function TrailInfoCard({
+  title,
+  body,
+  tone,
+}: {
+  title: string;
+  body: string | null;
+  tone: keyof typeof INFO_TONES;
+}) {
   if (!body) {
     return null;
   }
+  const { Icon, card, chip, title: titleClass } = INFO_TONES[tone];
   return (
-    <section className="rounded-xl border border-border bg-card p-5">
-      <h2 className="mb-2 text-lg font-bold text-ink">{title}</h2>
-      <p className="leading-relaxed whitespace-pre-line text-muted-foreground">
-        {body}
-      </p>
+    <section className={cn("rounded-xl border p-5", card)}>
+      <div className="mb-3 flex items-center gap-2.5">
+        <span
+          className={cn(
+            "flex size-9 shrink-0 items-center justify-center rounded-lg",
+            chip,
+          )}
+        >
+          <Icon className="size-5" />
+        </span>
+        <h2 className={cn("text-lg font-bold", titleClass)}>{title}</h2>
+      </div>
+      <p className="leading-relaxed whitespace-pre-line text-ink/70">{body}</p>
     </section>
   );
 }
@@ -168,18 +212,37 @@ export default async function TrailDetailPage({
           <TrailGallery images={trail.gallery} trailName={trail.name} />
           {hasDetails && (
             <div className="grid gap-6 sm:grid-cols-2">
-              <TrailInfoCard title="ציוד נדרש" body={trail.gear} />
-              <TrailInfoCard title="רמת קושי ולמי מתאים" body={trail.audience} />
-              <TrailInfoCard title="מה כלול במחיר" body={trail.included} />
+              <TrailInfoCard title="ציוד נדרש" body={trail.gear} tone="gear" />
+              <TrailInfoCard
+                title="רמת קושי ולמי מתאים"
+                body={trail.audience}
+                tone="audience"
+              />
+              <TrailInfoCard
+                title="מה כלול במחיר"
+                body={trail.included}
+                tone="included"
+              />
             </div>
           )}
         </div>
 
         <aside
           id="dates"
-          className="scroll-mt-24 lg:sticky lg:top-20 lg:self-start"
+          className="scroll-mt-24 space-y-4 lg:sticky lg:top-20 lg:self-start"
         >
           <DepartureList departures={departures} />
+          {/* Private-trip path on every trail page (#1): even with no open public
+              dates, visitors can request this exact trail as a private group. */}
+          <div className="rounded-xl border border-border bg-muted/40 p-5 text-center">
+            <p className="mb-1 font-semibold text-ink">רוצים את הטיול הזה בתאריך משלכם?</p>
+            <p className="mb-4 text-sm text-muted-foreground">
+              אפשר להזמין את המסלול כטיול פרטי לקבוצה, גם ללא תאריך הרשמה פתוח.
+            </p>
+            <Button asChild variant="outline" size="md" className="w-full">
+              <Link href="/contact">להזמנת טיול פרטי</Link>
+            </Button>
+          </div>
         </aside>
       </div>
     </div>

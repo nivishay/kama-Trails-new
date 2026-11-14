@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { AccessibilityWidget } from "@/components/accessibility/accessibility-widget";
 import { CookieConsent } from "@/components/layout/cookie-consent";
+import { WhatsappFloat } from "@/components/layout/whatsapp-float";
 
 /**
  * Wraps the public site header/footer around page content, but drops them on the
@@ -29,6 +30,7 @@ export function SiteChrome({
       {!isAdmin && footer}
       {!isAdmin && (
         <>
+          <WhatsappFloat />
           <AccessibilityWidget />
           <CookieConsent />
         </>

@@ -4,9 +4,10 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { Menu, Users, X } from "lucide-react";
 import { NAV_LINKS, SITE_NAME } from "@/lib/site";
 import { SocialLinks } from "./social-links";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 function isActive(pathname: string, href: string): boolean {
@@ -62,6 +63,20 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-3">
+          {/* Persistent booking CTAs on every page (#1): the lime path to the
+              open catalogue, and the private-trip request for when no public
+              dates are open. */}
+          <div className="hidden items-center gap-2 lg:flex">
+            <Button asChild variant="primary" size="sm">
+              <Link href="/trails">לטיולים שלנו</Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/contact">
+                <Users className="size-4" />
+                טיול פרטי
+              </Link>
+            </Button>
+          </div>
           <SocialLinks className="hidden text-ink sm:flex" />
           <button
             type="button"
@@ -96,6 +111,19 @@ export function SiteHeader() {
                 </Link>
               </li>
             ))}
+            <li className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
+              <Button asChild variant="primary" size="md">
+                <Link href="/trails" onClick={() => setMobileOpen(false)}>
+                  לטיולים שלנו
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="md">
+                <Link href="/contact" onClick={() => setMobileOpen(false)}>
+                  <Users className="size-4" />
+                  הזמנת טיול פרטי
+                </Link>
+              </Button>
+            </li>
           </ul>
         </nav>
       )}

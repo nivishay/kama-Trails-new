@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import {
   CalendarDays,
   ClipboardList,
+  ExternalLink,
   Inbox,
   LayoutDashboard,
   LogOut,
@@ -104,6 +105,21 @@ function Brand() {
   );
 }
 
+/** Link back to the public site (opens in a new tab so the admin keeps the panel). */
+function BackToSite() {
+  return (
+    <Link
+      href="/"
+      target="_blank"
+      rel="noopener noreferrer"
+      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink/80 transition-colors hover:bg-muted"
+    >
+      <ExternalLink className="size-4 shrink-0" />
+      <span>חזרה לאתר</span>
+    </Link>
+  );
+}
+
 function SignOut({ email }: { email: string }) {
   return (
     <form action={signOut} className="flex items-center justify-between gap-2">
@@ -132,7 +148,8 @@ export function AdminSidebar({ email }: { email: string }) {
         <div className="mt-6 flex-1">
           <NavLinks pathname={pathname} />
         </div>
-        <div className="border-t border-border pt-3">
+        <div className="space-y-1 border-t border-border pt-3">
+          <BackToSite />
           <SignOut email={email} />
         </div>
       </aside>
@@ -141,7 +158,10 @@ export function AdminSidebar({ email }: { email: string }) {
       <header className="sticky top-0 z-40 border-b border-border bg-background md:hidden">
         <div className="flex items-center justify-between gap-2 px-4 py-3">
           <Brand />
-          <SignOut email={email} />
+          <div className="flex items-center gap-1">
+            <BackToSite />
+            <SignOut email={email} />
+          </div>
         </div>
         <div className="overflow-x-auto px-2 pb-2">
           <NavLinks pathname={pathname} />
