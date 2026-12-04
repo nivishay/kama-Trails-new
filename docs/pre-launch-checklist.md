@@ -385,6 +385,22 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
   cancelled-but-unrefunded (loud error → manual Cardcom refund), a deliberate trade vs. the previous
   silent double-refund._
 
+## Black Canyon admin section (`bc_*`, design: `docs/black-canyon-admin-design.md`)
+
+- [ ] **Apply migration `20261204120000_bc_foundation.sql`** — _authored only; NOT applied to any
+  cloud project._ Apply to Preview (`kama_trails_preview`) first, run `npm run test:integration`
+  against it, then to prod (`kama_trails`), **before** merging code that depends on it. Additive
+  (new `bc_*` tables/functions only). Phase 1 PR.
+- [ ] **Retention is not scheduled.** `bc_anonymize_old_bookings()` exists but nothing calls it and
+  `bc_business_rules.booking_retention_months` is NULL (= never anonymize). Decide the retention
+  period (design §12 Q3); if wanted, enable `pg_cron` and schedule it. Do not enable silently.
+- [ ] **Integration tests not run locally in phase 1** (no Docker in the authoring session). The
+  migration was applied and smoke-checked on a scratch Postgres 16 with stubbed Supabase roles;
+  `test/black-canyon/*.integration.test.ts` first runs in CI ("DB integration tests" job — no
+  workflow change needed). Confirm that job is green before merging.
+- [ ] Business rules are unverified (cancellation days/cutoff, holidays, prices) — confirm with
+  Stav before relying on the deadline flags (design §12 Q4).
+
 ## Operational readiness
 
 - [ ] Error monitoring / logging wired for production.
