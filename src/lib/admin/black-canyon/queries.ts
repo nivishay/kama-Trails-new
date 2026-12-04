@@ -19,7 +19,7 @@ const CHANGE_COLUMNS =
 const PAYMENT_COLUMNS =
   "id, reservation_id, kind, amount, paid_on, method, reference, note";
 const RESERVATION_COLUMNS =
-  "id, tour_day_id, kind, status, seats_requested, seats_approved, reference, amount_due, created_at";
+  "id, tour_day_id, kind, status, seats_requested, seats_approved, reference, amount_due, requested_at, confirmed_at, cancelled_at, created_at";
 const BOOKING_COLUMNS =
   "id, tour_id, contact_name, phone, participants, original_participants, seat_status, " +
   "payment_status, price_total, amount_paid, source, notes, attended_count, absence_reason_id, " +

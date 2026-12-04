@@ -168,6 +168,10 @@ export interface AuthorityReservationRow {
   seats_approved: number | null;
   reference: string;
   amount_due: number | null;
+  requested_at: string | null;
+  confirmed_at: string | null;
+  /** When the INPA cancelled; null otherwise. */
+  cancelled_at: string | null;
   created_at: string;
 }
 

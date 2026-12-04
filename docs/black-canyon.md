@@ -1,6 +1,6 @@
 # Black Canyon (הנקיק השחור): admin section
 
-> **Status:** Phases 0–3 done (recon, DB foundation, pure logic, writes). No UI yet. This page grows into the ops guide in Phase 7.
+> **Status:** Phases 0–4 done (recon, DB foundation, pure logic, writes, read-only UI). Write UI starts in Phase 5. This page grows into the ops guide in Phase 7.
 
 The full design and phased plan is in [`black-canyon-admin-design.md`](black-canyon-admin-design.md).
 It ports the separate, never-deployed Django "Tier 1" app into `/admin/black-canyon`, **additively**:
@@ -39,7 +39,7 @@ The plan's assumptions hold against `main`:
 | 1 | DB foundation (`bc_foundation` migration, RLS, audit, integration tests) | ✅ authored, **not applied to cloud** |
 | 2 | Pure logic + ported unit tests | ✅ |
 | 3 | RPCs + data layer | ✅ authored, **not applied to cloud** |
-| 4 | Read-only UI | ⏳ next |
+| 4 | Read-only UI | ✅ done |
 | 5 | Write UI | — |
 | 6 | Money & reservation detail | — |
 | 7 | Settings & privacy | — |
@@ -117,3 +117,20 @@ return the exact shapes the pure logic takes), `rpc.ts`, `errors.ts`. The Supaba
 Bugs the integration tests caught while writing this phase: `least()` ignores `NULL`, which would
 have turned an unrecorded attendance into a recorded one on partial cancel; and a missing explicit
 grant (phase 1) that only shows on newer Supabase stacks.
+
+## Phase 4 — read-only UI (local demo)
+
+Pages: `/admin/black-canyon` (home), `/calendar` (month grid, attention filter), `/day/[date]` (read-only day).
+To see it with fictional data, **local only**:
+
+```bash
+supabase start
+# apply demo data (refuses to run unless the guard setting is passed)
+docker exec -i -e PGOPTIONS="-c bc.demo_seed_confirmed=local-only -c bc.demo_seed_reset=yes" \
+  supabase_db_New_Kama_Trails psql -U postgres -v ON_ERROR_STOP=1 -f - < supabase/seed-black-canyon-demo.sql
+# .env.local → local Supabase URL/anon key, then:
+npm run dev   # sign in with a local user whose profiles.role = 'admin'
+```
+
+Never run the demo seed against Preview or production.
+Also fixed: the admin shell put the mobile top bar beside the content (`layout.tsx`), which overflowed on phones.
