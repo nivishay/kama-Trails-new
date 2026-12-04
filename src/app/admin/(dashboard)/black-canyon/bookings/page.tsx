@@ -1,9 +1,14 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { StatusPill } from "@/components/admin/black-canyon/status-pill";
+import { ErrorBanner } from "@/components/admin/black-canyon/error-banner";
 import { NoticeBanner } from "@/components/admin/black-canyon/notice-banner";
 import { FIELD_CLASS } from "@/components/admin/black-canyon/form-field";
 import { Button } from "@/components/ui/button";
+import {
+  bookingFiltersQuery,
+  readBookingFilters,
+} from "@/lib/admin/black-canyon/booking-filters";
 import { customerOpenAmount } from "@/lib/admin/black-canyon/debts";
 import { hebrewShortDate } from "@/lib/admin/black-canyon/hebrew-dates";
 import { israelTodayIso } from "@/lib/admin/black-canyon/iso-dates";
@@ -15,7 +20,6 @@ import {
   PAYMENT_STATUS_LABEL,
   SEAT_STATUS,
   SEAT_STATUS_LABEL,
-  type SeatStatus,
 } from "@/lib/admin/black-canyon/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -23,19 +27,13 @@ import {
   cancelBookingPath,
   dayPath,
   editBookingPath,
+  exportBookingsPath,
+  readError,
   newBookingPath,
   readNotice,
 } from "../paths";
 
 type SearchParams = Record<string, string | string[] | undefined>;
-
-function singleValue(value: string | string[] | undefined): string {
-  return (Array.isArray(value) ? value[0] : value) ?? "";
-}
-
-function parseSeatStatus(raw: string): SeatStatus | undefined {
-  return Object.values(SEAT_STATUS).find((status) => status === raw);
-}
 
 export default async function BookingsPage({
   searchParams,
@@ -43,9 +41,8 @@ export default async function BookingsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const params = await searchParams;
-  const search = singleValue(params.q).trim();
-  const seatStatus = parseSeatStatus(singleValue(params.status));
-  const upcomingOnly = singleValue(params.upcoming) === "1";
+  const filters = readBookingFilters(params);
+  const { search, seatStatus, upcomingOnly } = filters;
 
   const client = await createSupabaseServerClient();
   const today = israelTodayIso();
@@ -61,6 +58,7 @@ export default async function BookingsPage({
   return (
     <div className="space-y-6">
       <NoticeBanner message={readNotice(params)} />
+      <ErrorBanner message={readError(params)} />
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-ink">הזמנות</h1>
         <Button asChild>
@@ -206,6 +204,14 @@ export default async function BookingsPage({
         <Link href={bookingsPath() as Route} className="hover:underline">
           נקה סינון
         </Link>
+        {" · "}
+        <a
+          href={exportBookingsPath(bookingFiltersQuery(filters))}
+          title="הקובץ מכיל פרטים אישיים של לקוחות"
+          className="hover:underline"
+        >
+          ייצוא רשימה
+        </a>
       </p>
     </div>
   );

@@ -1,6 +1,6 @@
 # Black Canyon (הנקיק השחור): admin section
 
-> **Status:** Phases 0–5 done (recon, DB foundation, pure logic, writes, read-only UI, write UI). Money & reservation detail is Phase 6. This page grows into the ops guide in Phase 7.
+> **Status:** Phases 0–7 done (recon, DB foundation, pure logic, writes, read-only UI, write UI, money & reservation detail, settings & privacy). Cloud migrations are applied manually; see the pre-launch checklist.
 
 The full design and phased plan is in [`black-canyon-admin-design.md`](black-canyon-admin-design.md).
 It ports the separate, never-deployed Django "Tier 1" app into `/admin/black-canyon`, **additively**:
@@ -41,8 +41,8 @@ The plan's assumptions hold against `main`:
 | 3 | RPCs + data layer | ✅ authored, **not applied to cloud** |
 | 4 | Read-only UI | ✅ done |
 | 5 | Write UI (new day, reservations, bookings list/new/edit/cancel, attendance) | ✅ done |
-| 6 | Money & reservation detail | — |
-| 7 | Settings & privacy | — |
+| 6 | Money & reservation detail (debts, payments, reservation detail, CSV export) | ✅ done, migration 3 **not applied to cloud** |
+| 7 | Settings & privacy (business rules, absence reasons, anonymize dry-run) | ✅ done |
 
 ## Phase 1 — DB foundation
 
@@ -147,3 +147,40 @@ saves a round trip. Not in this phase: CSV export, debts, reservation detail (Ph
 
 Tested: 37 form-parsing unit tests, 7 integration tests for the new reads, and a scripted browser run of the whole lifecycle
 against a local DB (create day → reservation → booking → edit → partial/full cancel → confirm → authority cancel → attendance).
+
+## Phase 6 — money & reservation detail
+
+Screens: `/debts` (summary cards, per-booking table, refund-check panel, payment form), `/reservations/[id]`
+(summary, edit reference / amount due / requested seats, payments, changes with approve/reject, add change),
+and `/export/bookings` (CSV, same filters as the bookings list).
+
+Security design (every action and route handler is its own HTTP endpoint, so the layout's admin check does not cover it):
+- Each server action and route handler first calls `adminClientOrNull()` (`admin-client.ts` → `isSignedInAdmin`: `auth.getUser()`
+  plus `profiles.role = 'admin'`), and fails closed. RLS and the `bc_require_admin()` gate in the RPCs remain the real backstop.
+- Ids and dates from URLs and bound action arguments are validated (UUID / ISO date) before any DB call.
+- CSV: cells starting with `= + - @`, tab or CR (also after leading whitespace) get a `'` prefix; UTF-8 BOM for Excel;
+  `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, attachment filename. Anonymous → redirect to login, non-admin → 403.
+- Notices and errors come from the URL as plain text, capped at 200 chars.
+- Payments are limited to ₪1–₪1,000,000; change sign follows the change kind; nothing is ever deleted.
+
+New migration `20261204140000_bc_settings_and_detail.sql`: `bc_absence_reasons.is_active`, a name-length CHECK, an audit trigger,
+and the `bc_update_reservation` RPC (confirmed / authority-cancelled reservations keep their requested seats).
+
+## Phase 7 — settings & privacy
+
+`/settings`: business rules (cancellation days / cutoff time, warning days, prices, retention months), absence reasons (add, rename,
+reorder, hide; never deleted, so old bookings keep their reason), and an anonymize **dry run** that only reports how many
+bookings would lose their personal data. Executing the anonymization is intentionally not exposed in the UI.
+
+Ops notes:
+- Apply migrations in order in the Supabase SQL Editor (Preview first, then prod): `…120000_bc_foundation`, `…130000_bc_operations`, `…140000_bc_settings_and_detail`.
+  Code that selects `is_active` errors until the third one is applied.
+- The CSV contains personal data (names, phones); exports are not audit-logged.
+- Tested: unit tests for csv / form parsing / admin guard / filters, 206 DB integration tests (RLS, non-admin refusal, audit), and a scripted browser run
+  (CSV neutralization, payments, detail edit + change approval, settings, anonymous 307, non-admin 403).
+
+### Parity checklist (design §10.2)
+
+Overview, year calendar, day view, reservations (new / confirm / cancel), bookings (search, new, edit, partial / full cancel),
+attendance, debts, payments, reservation changes, CSV export, business rules, absence reasons, anonymize dry-run: all ported.
+Known gaps are listed in `pre-launch-checklist.md`.

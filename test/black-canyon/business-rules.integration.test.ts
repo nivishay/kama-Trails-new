@@ -4,7 +4,16 @@ import {
   addReservation,
   createBooking,
 } from "@/lib/admin/black-canyon/operations";
-import { admin, adminSession, createTourDay, randomIsoDate } from "./helpers";
+import { updateBusinessRules } from "@/lib/admin/black-canyon/settings";
+import { fetchBusinessRules } from "@/lib/admin/black-canyon/queries";
+import {
+  POSTGRES_CHECK_VIOLATION,
+  admin,
+  adminSession,
+  createTourDay,
+  nonAdminSession,
+  randomIsoDate,
+} from "./helpers";
 
 // Prices come from the single shared bc_business_rules row (design §4.1, §6). These are the only
 // tests that assert on a price/amount that the rules would fill in, so they own that row: they set
@@ -152,5 +161,61 @@ describe("authority amount default", () => {
     );
 
     expect(reservation.amount_due).toBeNull();
+  });
+});
+
+describe("updateBusinessRules (settings screen)", () => {
+  // Changes only the two prices this file owns; every other value is written back as it was, so
+  // files that assert on the shared row's other columns are never disturbed.
+  async function currentAsInput() {
+    const rules = await fetchBusinessRules(client);
+    return {
+      cancellationDaysBefore: rules.cancellation_days_before,
+      cancellationCutoffTime:
+        rules.cancellation_cutoff_time?.slice(0, 5) ?? null,
+      deadlineWarningDays: rules.deadline_warning_days,
+      defaultPricePerSeat: rules.default_price_per_seat,
+      customerPricePerPerson: rules.customer_price_per_person,
+      bookingRetentionMonths: rules.booking_retention_months,
+    };
+  }
+
+  it("saves the prices and reads them back", async () => {
+    const input = await currentAsInput();
+
+    await updateBusinessRules(client, {
+      ...input,
+      defaultPricePerSeat: 111.5,
+      customerPricePerPerson: 222,
+    });
+
+    const saved = await fetchBusinessRules(client);
+    expect(saved.default_price_per_seat).toBe(111.5);
+    expect(saved.customer_price_per_person).toBe(222);
+    expect(saved.cancellation_days_before).toBe(input.cancellationDaysBefore);
+  });
+
+  it("lets the database refuse a value the form would have caught (last line of defence)", async () => {
+    const input = await currentAsInput();
+
+    await expect(
+      updateBusinessRules(client, { ...input, defaultPricePerSeat: -5 }),
+    ).rejects.toMatchObject({ code: POSTGRES_CHECK_VIOLATION });
+    await expect(
+      updateBusinessRules(client, { ...input, bookingRetentionMonths: 0 }),
+    ).rejects.toMatchObject({ code: POSTGRES_CHECK_VIOLATION });
+  });
+
+  it("does nothing for a signed-in non-admin (RLS)", async () => {
+    const input = await currentAsInput();
+    const outsider = await nonAdminSession();
+
+    await updateBusinessRules(outsider, {
+      ...input,
+      customerPricePerPerson: 999999,
+    }).catch(() => undefined);
+
+    const after = await fetchBusinessRules(client);
+    expect(after.customer_price_per_person).toBe(input.customerPricePerPerson);
   });
 });

@@ -6,6 +6,7 @@ import { FIELD_CLASS, Field } from "@/components/admin/black-canyon/form-field";
 import { hebrewLongDate } from "@/lib/admin/black-canyon/hebrew-dates";
 import { referenceLabel } from "@/lib/admin/black-canyon/day-view";
 import { fetchReservation } from "@/lib/admin/black-canyon/queries";
+import { isUuidLike } from "@/lib/admin/black-canyon/ids";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { confirmReservationAction } from "../../../../../actions";
 import { dayPath } from "../../../../../paths";
@@ -16,8 +17,9 @@ export default async function ConfirmReservationPage({
   params: Promise<{ date: string; id: string }>;
 }) {
   const { date, id } = await params;
+  if (!isUuidLike(id)) notFound();
   const client = await createSupabaseServerClient();
-  const reservation = await fetchReservation(client, id).catch(() => null);
+  const reservation = await fetchReservation(client, id);
   if (!reservation || reservation.tour_date !== date) notFound();
 
   return (

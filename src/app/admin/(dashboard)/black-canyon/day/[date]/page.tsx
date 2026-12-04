@@ -16,6 +16,7 @@ import {
   newBookingPath,
   newReservationPath,
   readNotice,
+  reservationPath,
 } from "../../paths";
 import { statusLabel, summarizeDay } from "@/lib/admin/black-canyon/attention";
 import { dayBookings } from "@/lib/admin/black-canyon/capacity";
@@ -37,9 +38,11 @@ import {
   israelTodayIso,
   parseIsoDate,
 } from "@/lib/admin/black-canyon/iso-dates";
+import { selectableReasons } from "@/lib/admin/black-canyon/settings";
 import { displayIlPhone } from "@/lib/admin/black-canyon/phones";
 import {
   fetchAbsenceReasons,
+  type AbsenceReason,
   fetchBusinessRules,
   fetchRecentDayChanges,
   fetchTourDay,
@@ -68,6 +71,14 @@ const RESERVATION_PILL: Record<ReservationStatus, StatusLabel> = {
     tone: "red",
   },
 };
+
+/** Confirm / cancel only make sense for an upcoming reservation the authority has not cancelled. */
+function canActOnReservation(
+  status: ReservationStatus,
+  isPast: boolean,
+): boolean {
+  return !isPast && status !== RESERVATION_STATUS.CANCELLED_BY_AUTHORITY;
+}
 
 function SummaryCard({
   label,
@@ -105,7 +116,7 @@ function BookingRowView({
 }: {
   booking: BookingRow;
   isPast: boolean;
-  reasons: { id: string; name: string }[];
+  reasons: AbsenceReason[];
 }) {
   const cancelled = booking.seat_status === SEAT_STATUS.CANCELLED;
   return (
@@ -144,7 +155,7 @@ function BookingRowView({
             attended={booking.attended_count}
             reasonId={booking.absence_reason_id}
             note={booking.absence_note}
-            reasons={reasons}
+            reasons={selectableReasons(reasons, booking.absence_reason_id)}
           />
         ) : (
           <span className="whitespace-nowrap">
@@ -365,34 +376,46 @@ export default async function DayPage({
                         {line.changesNote ? ` ${line.changesNote}` : ""}
                         {line.amountDueText ? ` · ${line.amountDueText}` : ""}
                       </div>
-                      {!summary.isPast &&
-                      reservation.status !==
-                        RESERVATION_STATUS.CANCELLED_BY_AUTHORITY ? (
-                        <div className="mt-2 flex flex-wrap gap-3 text-sm">
-                          {reservation.status !==
-                          RESERVATION_STATUS.CONFIRMED ? (
+                      <div className="mt-2 flex flex-wrap gap-3 text-sm">
+                        <Link
+                          href={reservationPath(reservation.id) as Route}
+                          className="font-medium text-primary hover:underline"
+                        >
+                          פרטים
+                        </Link>
+                        {canActOnReservation(
+                          reservation.status,
+                          summary.isPast,
+                        ) ? (
+                          <>
+                            {reservation.status !==
+                            RESERVATION_STATUS.CONFIRMED ? (
+                              <Link
+                                href={
+                                  confirmReservationPath(
+                                    date,
+                                    reservation.id,
+                                  ) as Route
+                                }
+                                className="font-medium text-primary hover:underline"
+                              >
+                                רישום אישור
+                              </Link>
+                            ) : null}
                             <Link
                               href={
-                                confirmReservationPath(
+                                authorityCancelPath(
                                   date,
                                   reservation.id,
                                 ) as Route
                               }
-                              className="font-medium text-primary hover:underline"
+                              className="font-medium text-red-700 hover:underline"
                             >
-                              רישום אישור
+                              רישום ביטול של הרשות
                             </Link>
-                          ) : null}
-                          <Link
-                            href={
-                              authorityCancelPath(date, reservation.id) as Route
-                            }
-                            className="font-medium text-red-700 hover:underline"
-                          >
-                            רישום ביטול של הרשות
-                          </Link>
-                        </div>
-                      ) : null}
+                          </>
+                        ) : null}
+                      </div>
                     </li>
                   );
                 })}

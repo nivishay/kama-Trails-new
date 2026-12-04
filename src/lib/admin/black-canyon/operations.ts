@@ -66,6 +66,13 @@ export interface NewReservationInput {
   amountDue?: number | null;
 }
 
+/** Fields an admin may edit on a reservation. `null` amountDue clears it ("not entered"). */
+export interface ReservationChanges {
+  reference?: string;
+  amountDue?: number | null;
+  seatsRequested?: number;
+}
+
 export interface AuthorityPaymentInput {
   reservationId: string;
   amount: number;
@@ -182,6 +189,21 @@ export function addReservation(
       status: input.status,
       reference: input.reference,
       amount_due: input.amountDue,
+    },
+  });
+}
+
+export function updateReservation(
+  client: SupabaseClient,
+  reservationId: string,
+  changes: ReservationChanges,
+): Promise<AuthorityReservationRow> {
+  return callRpc<AuthorityReservationRow>(client, "bc_update_reservation", {
+    p_id: reservationId,
+    p_fields: {
+      reference: changes.reference,
+      amount_due: changes.amountDue,
+      seats_requested: changes.seatsRequested,
     },
   });
 }

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { BookingForm } from "@/components/admin/black-canyon/booking-form";
 import { displayIlPhone } from "@/lib/admin/black-canyon/phones";
 import { fetchBooking } from "@/lib/admin/black-canyon/queries";
+import { isUuidLike } from "@/lib/admin/black-canyon/ids";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { updateBookingAction } from "../../../actions";
 import { dayPath } from "../../../paths";
@@ -14,8 +15,9 @@ export default async function EditBookingPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  if (!isUuidLike(id)) notFound();
   const client = await createSupabaseServerClient();
-  const booking = await fetchBooking(client, id).catch(() => null);
+  const booking = await fetchBooking(client, id);
   if (!booking) notFound();
 
   return (

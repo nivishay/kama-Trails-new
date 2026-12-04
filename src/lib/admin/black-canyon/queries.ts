@@ -41,6 +41,8 @@ export interface AbsenceReason {
   id: string;
   name: string;
   sort_order: number;
+  /** Hidden reasons stay on the bookings that used them but are not offered for new ones. */
+  is_active: boolean;
 }
 
 /** Tour days in [from, to] (inclusive, "YYYY-MM-DD"), oldest first, with everything summaries need. */
@@ -95,7 +97,7 @@ export async function fetchAbsenceReasons(
 ): Promise<AbsenceReason[]> {
   const result = await client
     .from("bc_absence_reasons")
-    .select("id, name, sort_order")
+    .select("id, name, sort_order, is_active")
     .order("sort_order")
     .order("name");
   return unwrapQuery(result, "Failed to load absence reasons") ?? [];

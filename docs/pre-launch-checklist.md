@@ -416,6 +416,16 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
 - [ ] **Notice banner text comes from the URL** (`?notice=…`, capped at 200 chars, rendered as plain
   text). Harmless (no HTML), but anyone with a link can display a message to a logged-in admin;
   switch to a cookie/flash message if that matters. `black-canyon/paths.ts`. Phase 5.
+- [ ] **Apply migration `20261204140000_bc_settings_and_detail.sql`** (absence-reason `is_active`, audit,
+  `bc_update_reservation`) to Preview, then prod, **before** merging code that uses it: the day page,
+  attendance and CSV export select `is_active` and error without it. Authored only; applied to a
+  local DB. Phases 6–7.
+- [ ] **CSV export contains PII and is not audit-logged.** Admin-only (403 otherwise). Decide if
+  exports need an audit row. `black-canyon/export/bookings/route.ts`. Phase 6.
+- [ ] **Anonymization execution is not exposed in the UI** (dry run only) and not scheduled; see the
+  retention item above. Phase 7.
+- [ ] **Admin guard is duplicated per action by design** (`adminClientOrNull`): any new Black Canyon
+  action or route handler must call it first. Phase 6.
 
 ## Operational readiness
 

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { adminClientOrNull } from "../../admin-client";
 import { statusLabel, summarizeDay } from "@/lib/admin/black-canyon/attention";
 import { validIsoDate } from "@/lib/admin/black-canyon/form-parsing";
 import { israelTodayIso } from "@/lib/admin/black-canyon/iso-dates";
@@ -9,8 +9,8 @@ import {
 } from "@/lib/admin/black-canyon/queries";
 import type { StatusLabel } from "@/lib/admin/black-canyon/types";
 
-// Feeds the live availability strip on the new-booking form. Admin-only: it needs a signed-in
-// user, and RLS hides the data from anyone who is not an admin.
+// Feeds the live availability strip on the new-booking form. Admin-only: verified before any query
+// (RLS would also hide the data from non-admins).
 
 export interface AvailabilityResponse {
   exists: boolean;
@@ -26,10 +26,9 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "invalid day" }, { status: 400 });
   }
 
-  const client = await createSupabaseServerClient();
-  const { data: auth } = await client.auth.getUser();
-  if (!auth.user) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const client = await adminClientOrNull();
+  if (!client) {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
   const tourDay = await fetchTourDay(client, day);

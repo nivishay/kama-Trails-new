@@ -1,5 +1,14 @@
+import {
+  amountField,
+  fail,
+  oneOf,
+  text,
+  validIsoDate,
+  wholeNumber,
+  type FormFields,
+  type ParseResult,
+} from "./form-fields";
 import { normalizeIlPhone } from "./phones";
-import { parseIsoDate } from "./iso-dates";
 import {
   validateAttendedCount,
   validatePartialCancelCount,
@@ -22,16 +31,7 @@ import type {
   NewReservationInput,
 } from "./operations";
 
-// Turns submitted form fields into the typed inputs of operations.ts, with friendly Hebrew errors.
-// Pure: takes anything with `get(name)` (FormData fits), touches no I/O. The RPCs still re-check
-// everything — this only saves a round trip and words the message well.
-
-export interface FormFields {
-  get(name: string): FormDataEntryValue | null;
-}
-
-export type ParseResult<Value> =
-  { ok: true; value: Value } | { ok: false; error: string };
+export { validIsoDate, type FormFields, type ParseResult };
 
 const MAX_REFERENCE_LENGTH = 60;
 const MAX_ABSENCE_NOTE_LENGTH = 200;
@@ -45,49 +45,9 @@ const RESERVATION_FORM_STATUSES: readonly ReservationStatus[] = [
   RESERVATION_STATUS.NOT_SUBMITTED,
 ];
 
-function fail(error: string): { ok: false; error: string } {
-  return { ok: false, error };
-}
-
-function text(fields: FormFields, name: string): string {
-  return String(fields.get(name) ?? "").trim();
-}
-
-/** A whole number from the field, or null when it is blank or not a plain integer. */
-function wholeNumber(fields: FormFields, name: string): number | null {
-  const raw = text(fields, name);
-  if (!/^-?\d+$/.test(raw)) return null;
-  return Number(raw);
-}
-
-/** A non-negative amount (ILS) with up to two decimals. */
-function amountField(
-  fields: FormFields,
-  name: string,
-): "blank" | number | "invalid" {
-  const raw = text(fields, name);
-  if (raw === "") return "blank";
-  if (!/^\d+(\.\d{1,2})?$/.test(raw)) return "invalid";
-  return Number(raw);
-}
-
-function oneOf<Value extends string>(
-  raw: string,
-  allowed: readonly Value[],
-): Value | null {
-  return (allowed as readonly string[]).includes(raw) ? (raw as Value) : null;
-}
-
-/** "YYYY-MM-DD" that is a real calendar date, else null. */
-export function validIsoDate(raw: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
-  try {
-    parseIsoDate(raw);
-    return raw;
-  } catch {
-    return null;
-  }
-}
+// Turns submitted form fields into the typed inputs of operations.ts, with friendly Hebrew errors.
+// Pure: takes anything with `get(name)` (FormData fits), touches no I/O. The RPCs still re-check
+// everything — this only saves a round trip and words the message well.
 
 export function parseDateField(fields: FormFields): ParseResult<string> {
   const date = validIsoDate(text(fields, "date"));

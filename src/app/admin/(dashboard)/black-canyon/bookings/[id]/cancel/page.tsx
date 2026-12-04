@@ -5,6 +5,7 @@ import { ActionForm } from "@/components/admin/black-canyon/action-form";
 import { FIELD_CLASS, Field } from "@/components/admin/black-canyon/form-field";
 import { fetchBooking } from "@/lib/admin/black-canyon/queries";
 import { SEAT_STATUS } from "@/lib/admin/black-canyon/types";
+import { isUuidLike } from "@/lib/admin/black-canyon/ids";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cancelBookingAction } from "../../../actions";
 import { dayPath } from "../../../paths";
@@ -15,8 +16,9 @@ export default async function CancelBookingPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  if (!isUuidLike(id)) notFound();
   const client = await createSupabaseServerClient();
-  const booking = await fetchBooking(client, id).catch(() => null);
+  const booking = await fetchBooking(client, id);
   if (!booking) notFound();
 
   const alreadyCancelled = booking.seat_status === SEAT_STATUS.CANCELLED;
