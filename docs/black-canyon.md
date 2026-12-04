@@ -1,6 +1,6 @@
 # Black Canyon (הנקיק השחור): admin section
 
-> **Status:** Phases 0–1 done (recon, DB foundation). No UI yet. This page grows into the ops guide in Phase 7.
+> **Status:** Phases 0–2 done (recon, DB foundation, pure logic). No UI yet. This page grows into the ops guide in Phase 7.
 
 The full design and phased plan is in [`black-canyon-admin-design.md`](black-canyon-admin-design.md).
 It ports the separate, never-deployed Django "Tier 1" app into `/admin/black-canyon`, **additively**:
@@ -37,7 +37,7 @@ The plan's assumptions hold against `main`:
 |---|---|---|
 | 0 | Recon | ✅ |
 | 1 | DB foundation (`bc_foundation` migration, RLS, audit, integration tests) | ✅ authored, **not applied to cloud** |
-| 2 | Pure logic + ported unit tests | ⏳ next |
+| 2 | Pure logic + ported unit tests | ✅ |
 | 3 | RPCs + data layer | — |
 | 4 | Read-only UI | — |
 | 5 | Write UI | — |
@@ -67,3 +67,27 @@ The migration applies cleanly and its constraints, RLS, no-delete rule, audit tr
 anonymization were smoke-checked in SQL on a scratch Postgres 16 with stubbed Supabase roles.
 The TypeScript integration tests type-check and lint clean but have **not been executed** (they need
 a local Supabase stack, which needs Docker); CI runs them.
+
+## Phase 2 — pure logic (`src/lib/admin/black-canyon/`)
+
+No Supabase imports; plain objects in, plain values out. Money is summed in integer agorot.
+Extra modules beyond the plan's list: `iso-dates.ts` (calendar-date arithmetic and "today in
+Israel"), `validation.ts` (friendly Hebrew form messages; the DB stays the authority) and
+`testing.ts` (test builders, the equivalent of Django's `conftest.py`).
+
+Known, deliberate deviation: `fillPercent` uses `Math.round` (halves up), Django's `round()`
+rounds halves to even — at most 1% on a progress bar.
+
+### Django `test_services.py` → where each of the 24 tests lives
+
+| Django test | Ported to |
+|---|---|
+| held_unpaid_booking_counts_as_committed, inquiry_does_not_count_as_committed, submitted_reservation_adds_no_seats, requested_cancel_change_keeps_seats, approved_reduce_change_lowers_seats, multiple_tours_counted_against_day_reservations | `capacity.test.ts` |
+| supplement_adds_to_day_total | `capacity.test.ts` (sum); original-vs-supplement choice → phase 3 RPC |
+| shortfall_flag_when_committed_exceeds_approved, deadline_near_flag_only_with_free_seats, cancellation_days_come_from_business_rules, awaiting_confirmation_flag | `attention.test.ts` |
+| authority_cancellation_zeroes_seats | `attention.test.ts` (pure); the write → phase 3 RPC |
+| attendance_summary | `attention.test.ts` (flag); recording → phase 3 RPC |
+| partial_cancel_rejects_invalid_count, attendance_cannot_exceed_participants | `validation.test.ts`; DB enforcement → phase 3 RPC |
+| open_debt_with_payments_and_refunds, reservation_without_amount_is_not_zero_debt, cancelled_reservation_with_payment_listed_for_refund_check, customer_debt_counts_only_active_bookings | `debts.test.ts` |
+| phone_normalization, phone_display_and_search | `phones.test.ts` |
+| partial_cancel_reduces_committed_only, full_cancel_frees_committed_seats, customer_price_prefilled_from_business_rules | phase 3 (DB write paths, integration tests) |
