@@ -95,10 +95,19 @@ function DebtsTable({ rows }: { rows: ReservationDebt[] }) {
   );
 }
 
-export default async function DebtsPage() {
+export default async function DebtsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { reservation } = await searchParams;
   const client = await createSupabaseServerClient();
   const debts = authorityDebts(await fetchDebtReservations(client));
   const payable = [...debts.rows, ...debts.checkRefund];
+  // Coming from a reservation's page: preselect it, but only if it is one we can pay against.
+  const preselected = payable.find(
+    (debt) => debt.reservation.id === reservation,
+  )?.reservation.id;
 
   return (
     <div className="space-y-6">
@@ -120,28 +129,10 @@ export default async function DebtsPage() {
         />
       </div>
 
-      <DebtsTable rows={debts.rows} />
-      <p className="text-xs text-muted-foreground">
-        הסכום לתשלום הוא שדה ידני עד שמבנה החיוב של הרשות יאומת. תיאום ללא סכום
-        מופיע כ״סכום לא הוזן״.
-      </p>
-
-      {debts.checkRefund.length > 0 ? (
-        <section className="rounded-xl border border-amber-200 bg-amber-50 p-5">
-          <h2 className="font-bold text-amber-900">
-            לבדוק זיכוי: תיאומים שבוטלו על ידי הרשות ושולם עליהם
-          </h2>
-          <ul className="mt-3 space-y-1 text-sm text-amber-900">
-            {debts.checkRefund.map((debt) => (
-              <li key={debt.reservation.id}>
-                {reservationOptionLabel(debt)} · שולם {ils(debt.paid)}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      <section className="rounded-xl border border-border bg-background p-5">
+      <section
+        id="payment"
+        className="scroll-mt-4 rounded-xl border border-border bg-background p-5"
+      >
         <h2 className="font-bold text-ink">רישום תשלום או זיכוי</h2>
         {payable.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">
@@ -154,7 +145,12 @@ export default async function DebtsPage() {
             className="mt-3 max-w-lg space-y-4"
           >
             <Field label="תיאום">
-              <select name="reservation_id" required className={FIELD_CLASS}>
+              <select
+                name="reservation_id"
+                required
+                defaultValue={preselected}
+                className={FIELD_CLASS}
+              >
                 {payable.map((debt) => (
                   <option key={debt.reservation.id} value={debt.reservation.id}>
                     {reservationOptionLabel(debt)}
@@ -204,6 +200,27 @@ export default async function DebtsPage() {
           </ActionForm>
         )}
       </section>
+
+      <DebtsTable rows={debts.rows} />
+      <p className="text-xs text-muted-foreground">
+        הסכום לתשלום הוא שדה ידני עד שמבנה החיוב של הרשות יאומת. תיאום ללא סכום
+        מופיע כ״סכום לא הוזן״.
+      </p>
+
+      {debts.checkRefund.length > 0 ? (
+        <section className="rounded-xl border border-amber-200 bg-amber-50 p-5">
+          <h2 className="font-bold text-amber-900">
+            לבדוק זיכוי: תיאומים שבוטלו על ידי הרשות ושולם עליהם
+          </h2>
+          <ul className="mt-3 space-y-1 text-sm text-amber-900">
+            {debts.checkRefund.map((debt) => (
+              <li key={debt.reservation.id}>
+                {reservationOptionLabel(debt)} · שולם {ils(debt.paid)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { recordAttendanceAction } from "../../actions";
 import {
+  BLACK_CANYON_ROOT,
   authorityCancelPath,
   cancelBookingPath,
   confirmReservationPath,
@@ -53,6 +54,7 @@ import {
   RESERVATION_STATUS_LABEL,
   SEAT_STATUS,
   SEAT_STATUS_LABEL,
+  type AuthorityReservationRow,
   type BookingRow,
   type ReservationStatus,
   type StatusLabel,
@@ -110,18 +112,67 @@ function SummaryCard({
   );
 }
 
-function BookingRowView({
-  booking,
-  isPast,
-  reasons,
-}: {
+type BookingViewProps = {
   booking: BookingRow;
   isPast: boolean;
   reasons: AbsenceReason[];
-}) {
+};
+
+/** Attendance on a past day, edit / cancel on an upcoming one, nothing for a cancelled booking. */
+function BookingActions({ booking, isPast, reasons }: BookingViewProps) {
   const cancelled = booking.seat_status === SEAT_STATUS.CANCELLED;
   // An inquiry never held a seat, so there is no attendance to record (matches pastDayCounts).
   const tracksAttendance = isPast && isCommitted(booking);
+  if (tracksAttendance) {
+    return (
+      <AttendanceForm
+        action={recordAttendanceAction.bind(
+          null,
+          booking.id,
+          booking.participants,
+        )}
+        participants={booking.participants}
+        attended={booking.attended_count}
+        reasonId={booking.absence_reason_id}
+        note={booking.absence_note}
+        reasons={selectableReasons(reasons, booking.absence_reason_id)}
+      />
+    );
+  }
+  if (cancelled || isPast) return <span>—</span>;
+  return (
+    <span className="flex flex-wrap gap-x-4">
+      <Link
+        href={editBookingPath(booking.id) as Route}
+        className="inline-flex min-h-11 items-center font-medium text-primary hover:underline"
+      >
+        עריכה
+      </Link>
+      <Link
+        href={cancelBookingPath(booking.id) as Route}
+        className="inline-flex min-h-11 items-center font-medium text-red-700 hover:underline"
+      >
+        ביטול הזמנה
+      </Link>
+    </span>
+  );
+}
+
+/** Tap-to-call: the obvious thing to do with a customer's number in the field. */
+function PhoneLink({ phone }: { phone: string }) {
+  return (
+    <a
+      href={`tel:${phone}`}
+      dir="ltr"
+      className="whitespace-nowrap text-primary hover:underline"
+    >
+      {displayIlPhone(phone)}
+    </a>
+  );
+}
+
+function BookingRowView({ booking, isPast, reasons }: BookingViewProps) {
+  const cancelled = booking.seat_status === SEAT_STATUS.CANCELLED;
   return (
     <tr
       className={cn(
@@ -134,51 +185,114 @@ function BookingRowView({
           {booking.contact_name}
         </span>
       </td>
-      <td className="px-3 py-3" dir="ltr">
-        <span className="whitespace-nowrap">
-          {displayIlPhone(booking.phone)}
-        </span>
+      <td className="px-3 py-3">
+        <PhoneLink phone={booking.phone} />
       </td>
       <td className="px-3 py-3">{participantsText(booking)}</td>
       <td className="px-3 py-3">{SEAT_STATUS_LABEL[booking.seat_status]}</td>
       <td className="px-3 py-3">
         {PAYMENT_STATUS_LABEL[booking.payment_status]}
       </td>
-      <td className={cn("px-3 py-3", tracksAttendance && "min-w-64")}>
-        {cancelled || (isPast && !tracksAttendance) ? (
-          "—"
-        ) : tracksAttendance ? (
-          <AttendanceForm
-            action={recordAttendanceAction.bind(
-              null,
-              booking.id,
-              booking.participants,
-            )}
-            participants={booking.participants}
-            attended={booking.attended_count}
-            reasonId={booking.absence_reason_id}
-            note={booking.absence_note}
-            reasons={selectableReasons(reasons, booking.absence_reason_id)}
-          />
-        ) : (
-          <span className="whitespace-nowrap">
-            <Link
-              href={editBookingPath(booking.id) as Route}
-              className="text-primary hover:underline"
-            >
-              עריכה
-            </Link>
-            {" · "}
-            <Link
-              href={cancelBookingPath(booking.id) as Route}
-              className="text-red-700 hover:underline"
-            >
-              ביטול
-            </Link>
-          </span>
-        )}
+      <td className="px-3 py-3">
+        <BookingActions booking={booking} isPast={isPast} reasons={reasons} />
       </td>
     </tr>
+  );
+}
+
+/** The same booking as a stacked card, for phones: every control in view, no sideways scroll. */
+function BookingCard({ booking, isPast, reasons }: BookingViewProps) {
+  const cancelled = booking.seat_status === SEAT_STATUS.CANCELLED;
+  return (
+    <li
+      className={cn(
+        "rounded-lg border border-border p-3 text-sm",
+        cancelled && "text-muted-foreground",
+      )}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <b className={cn("text-ink", cancelled && "line-through")}>
+          {booking.contact_name}
+        </b>
+        <PhoneLink phone={booking.phone} />
+      </div>
+      <div className="mt-1 text-muted-foreground">
+        משתתפים: {participantsText(booking)} ·{" "}
+        {SEAT_STATUS_LABEL[booking.seat_status]} ·{" "}
+        {PAYMENT_STATUS_LABEL[booking.payment_status]}
+      </div>
+      <div className="mt-2">
+        <BookingActions booking={booking} isPast={isPast} reasons={reasons} />
+      </div>
+    </li>
+  );
+}
+
+/**
+ * One banner for every authority cancellation on the day (several used to stack up). Red only
+ * while customer bookings still need checking; otherwise a quiet note.
+ */
+function AuthorityCancelBanner({
+  reservations,
+  bookingsToCheck,
+}: {
+  reservations: AuthorityReservationRow[];
+  bookingsToCheck: number;
+}) {
+  if (reservations.length === 0) return null;
+  const cancelledList = reservations
+    .map((reservation) => {
+      const seats = reservation.seats_approved ?? reservation.seats_requested;
+      const when = reservation.cancelled_at
+        ? `, ${hebrewShortDate(israelDateOfInstant(reservation.cancelled_at))}`
+        : "";
+      return `${referenceLabel(reservation.reference)} (${seats} מקומות${when})`;
+    })
+    .join(" · ");
+  const needsCheck = bookingsToCheck > 0;
+  return (
+    <div
+      role={needsCheck ? "alert" : "note"}
+      className={cn(
+        "rounded-xl border p-4 text-sm",
+        needsCheck
+          ? "border-red-200 bg-red-50 text-red-800"
+          : "border-border bg-muted text-muted-foreground",
+      )}
+    >
+      <b>הרשות ביטלה: {cancelledList}.</b>{" "}
+      {needsCheck
+        ? `${bookingsToCheck} הזמנות לקוח בתאריך הזה דורשות בדיקה. עדכון הלקוחות נשאר פעולה ידנית שלך.`
+        : "אין הזמנות לקוח שדורשות בדיקה."}
+    </div>
+  );
+}
+
+/** A date with no tour day yet: say so and offer the next step instead of a 404. */
+function EmptyDay({ date }: { date: string }) {
+  return (
+    <div className="space-y-6">
+      <Link
+        href={BLACK_CANYON_ROOT as Route}
+        className="text-sm font-medium text-primary hover:underline"
+      >
+        → חזרה לסקירה
+      </Link>
+      <h1 className="text-2xl font-bold text-ink">{hebrewLongDate(date)}</h1>
+      <div className="rounded-xl border border-border bg-background p-5">
+        <p className="text-sm text-muted-foreground">
+          אין עדיין תיאום מול הרשות ליום הזה.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Button asChild>
+            <Link href={newReservationPath(date) as Route}>הוספת תיאום</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href={newBookingPath(date) as Route}>הזמנת לקוח</Link>
+          </Button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -196,7 +310,7 @@ export default async function DayPage({
 
   const client = await createSupabaseServerClient();
   const day = await fetchTourDay(client, date);
-  if (!day) notFound();
+  if (!day) return <EmptyDay date={date} />;
 
   const today = israelTodayIso();
   const [rules, reasons, changes] = await Promise.all([
@@ -251,21 +365,10 @@ export default async function DayPage({
 
       <FlashBanner flash={await readFlash()} />
 
-      {cancelledReservations.map((reservation) => (
-        <div
-          key={reservation.id}
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
-        >
-          <b>הרשות ביטלה את תיאום {referenceLabel(reservation.reference)}</b> (
-          {reservation.seats_approved ?? reservation.seats_requested} מקומות
-          {reservation.cancelled_at
-            ? `, ${hebrewShortDate(israelDateOfInstant(reservation.cancelled_at))}`
-            : ""}
-          ). {activeBookingsCount(day)} הזמנות לקוח בתאריך הזה דורשות בדיקה.
-          עדכון הלקוחות נשאר פעולה ידנית שלך.
-        </div>
-      ))}
+      <AuthorityCancelBanner
+        reservations={cancelledReservations}
+        bookingsToCheck={activeBookingsCount(day)}
+      />
 
       {summary.isPast ? (
         <div className="grid grid-cols-3 gap-3">
@@ -299,152 +402,160 @@ export default async function DayPage({
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
-        <section className="min-w-0 rounded-xl border border-border bg-background p-5">
-          <h2 className="font-bold text-ink">הזמנות לקוחות</h2>
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[34rem] text-start text-sm">
-              <thead className="text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-3 pb-2 text-start font-medium">לקוח</th>
-                  <th className="px-3 pb-2 text-start font-medium">טלפון</th>
-                  <th className="px-3 pb-2 text-start font-medium">משתתפים</th>
-                  <th className="px-3 pb-2 text-start font-medium">
-                    סטטוס מקום
-                  </th>
-                  <th className="px-3 pb-2 text-start font-medium">תשלום</th>
-                  <th className="px-3 pb-2 text-start font-medium">
-                    {summary.isPast ? "נוכחות" : "פעולות"}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {bookings.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-3 py-4 text-muted-foreground">
-                      אין עדיין הזמנות לתאריך הזה.
-                    </td>
-                  </tr>
-                ) : (
-                  bookings.map((booking) => (
-                    <BookingRowView
-                      key={booking.id}
-                      booking={booking}
-                      isPast={summary.isPast}
-                      reasons={reasons}
-                    />
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground">
-            מקום שמור נכלל בתפוסה גם לפני תשלום. ביטול חלקי מקטין את ההתחייבות
-            ללקוחות בלבד ולא את המקומות שאושרו ברשות.
+      <section className="min-w-0 rounded-xl border border-border bg-background p-5">
+        <h2 className="font-bold text-ink">הזמנות לקוחות</h2>
+        {bookings.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground md:hidden">
+            אין עדיין הזמנות לתאריך הזה.
           </p>
-        </section>
+        ) : (
+          <ul className="mt-3 space-y-3 md:hidden">
+            {bookings.map((booking) => (
+              <BookingCard
+                key={booking.id}
+                booking={booking}
+                isPast={summary.isPast}
+                reasons={reasons}
+              />
+            ))}
+          </ul>
+        )}
+        <div className="mt-3 hidden overflow-x-auto md:block">
+          <table className="w-full text-start text-sm">
+            <thead className="text-xs text-muted-foreground">
+              <tr>
+                <th className="px-3 pb-2 text-start font-medium">לקוח</th>
+                <th className="px-3 pb-2 text-start font-medium">טלפון</th>
+                <th className="px-3 pb-2 text-start font-medium">משתתפים</th>
+                <th className="px-3 pb-2 text-start font-medium">סטטוס מקום</th>
+                <th className="px-3 pb-2 text-start font-medium">תשלום</th>
+                <th className="px-3 pb-2 text-start font-medium">
+                  {summary.isPast ? "נוכחות" : "פעולות"}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {bookings.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-3 py-4 text-muted-foreground">
+                    אין עדיין הזמנות לתאריך הזה.
+                  </td>
+                </tr>
+              ) : (
+                bookings.map((booking) => (
+                  <BookingRowView
+                    key={booking.id}
+                    booking={booking}
+                    isPast={summary.isPast}
+                    reasons={reasons}
+                  />
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">
+          מקום שמור נכלל בתפוסה גם לפני תשלום. ביטול חלקי מקטין את ההתחייבות
+          ללקוחות בלבד ולא את המקומות שאושרו ברשות.
+        </p>
+      </section>
 
-        <div className="space-y-4">
-          <section className="rounded-xl border border-border bg-background p-5">
-            <h2 className="font-bold text-ink">
-              התיאומים מול הרשות ({day.reservations.length})
-            </h2>
-            {day.reservations.length === 0 ? (
-              <p className="mt-3 text-sm text-muted-foreground">
-                אין תיאומים מול הרשות לתאריך הזה.
-              </p>
-            ) : (
-              <ul className="mt-3 space-y-3">
-                {day.reservations.map((reservation) => {
-                  const line = reservationLine(reservation);
-                  return (
-                    <li
-                      key={reservation.id}
-                      className="rounded-lg border border-border p-3 text-sm"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <b className="text-ink">{line.title}</b>
-                        <StatusPill
-                          label={RESERVATION_PILL[reservation.status]}
-                        />
-                      </div>
-                      <div className="mt-1 text-muted-foreground">
-                        {line.struckSeats !== null ? (
-                          <s>{line.struckSeats}</s>
-                        ) : null}{" "}
-                        {line.seatsText}
-                        {line.changesNote ? ` ${line.changesNote}` : ""}
-                        {line.amountDueText ? ` · ${line.amountDueText}` : ""}
-                      </div>
-                      <div className="mt-2 flex flex-wrap gap-3 text-sm">
-                        <Link
-                          href={reservationPath(reservation.id) as Route}
-                          className="font-medium text-primary hover:underline"
-                        >
-                          פרטים
-                        </Link>
-                        {canActOnReservation(
-                          reservation.status,
-                          summary.isPast,
-                        ) ? (
-                          <>
-                            {reservation.status !==
-                            RESERVATION_STATUS.CONFIRMED ? (
-                              <Link
-                                href={
-                                  confirmReservationPath(
-                                    date,
-                                    reservation.id,
-                                  ) as Route
-                                }
-                                className="font-medium text-primary hover:underline"
-                              >
-                                רישום אישור
-                              </Link>
-                            ) : null}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="rounded-xl border border-border bg-background p-5">
+          <h2 className="font-bold text-ink">
+            התיאומים מול הרשות ({day.reservations.length})
+          </h2>
+          {day.reservations.length === 0 ? (
+            <p className="mt-3 text-sm text-muted-foreground">
+              אין תיאומים מול הרשות לתאריך הזה.
+            </p>
+          ) : (
+            <ul className="mt-3 space-y-3">
+              {day.reservations.map((reservation) => {
+                const line = reservationLine(reservation);
+                return (
+                  <li
+                    key={reservation.id}
+                    className="rounded-lg border border-border p-3 text-sm"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <b className="text-ink">{line.title}</b>
+                      <StatusPill
+                        label={RESERVATION_PILL[reservation.status]}
+                      />
+                    </div>
+                    <div className="mt-1 text-muted-foreground">
+                      {line.struckSeats !== null ? (
+                        <s>{line.struckSeats}</s>
+                      ) : null}{" "}
+                      {line.seatsText}
+                      {line.changesNote ? ` ${line.changesNote}` : ""}
+                      {line.amountDueText ? ` · ${line.amountDueText}` : ""}
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-3 text-sm">
+                      <Link
+                        href={reservationPath(reservation.id) as Route}
+                        className="font-medium text-primary hover:underline"
+                      >
+                        פרטים
+                      </Link>
+                      {canActOnReservation(
+                        reservation.status,
+                        summary.isPast,
+                      ) ? (
+                        <>
+                          {reservation.status !==
+                          RESERVATION_STATUS.CONFIRMED ? (
                             <Link
                               href={
-                                authorityCancelPath(
+                                confirmReservationPath(
                                   date,
                                   reservation.id,
                                 ) as Route
                               }
-                              className="font-medium text-red-700 hover:underline"
+                              className="font-medium text-primary hover:underline"
                             >
-                              רישום ביטול של הרשות
+                              רישום אישור
                             </Link>
-                          </>
-                        ) : null}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            <p className="mt-3 text-xs text-muted-foreground">
-              ביטול לקוח וביטול מול הרשות מתועדים בנפרד.
-            </p>
-          </section>
-
-          <section className="rounded-xl border border-border bg-background p-5">
-            <h2 className="font-bold text-ink">עדכונים אחרונים</h2>
-            {changes.length === 0 ? (
-              <p className="mt-3 text-sm text-muted-foreground">אין עדכונים.</p>
-            ) : (
-              <ul className="mt-3 space-y-2 text-sm">
-                {changes.map((entry, index) => (
-                  <li key={`${entry.changedAt}-${index}`}>
-                    {entry.text}{" "}
-                    <small className="text-muted-foreground">
-                      · {formatIsraelDayMonthTime(entry.changedAt)} ·{" "}
-                      {entry.user}
-                    </small>
+                          ) : null}
+                          <Link
+                            href={
+                              authorityCancelPath(date, reservation.id) as Route
+                            }
+                            className="font-medium text-red-700 hover:underline"
+                          >
+                            רישום ביטול של הרשות
+                          </Link>
+                        </>
+                      ) : null}
+                    </div>
                   </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </div>
+                );
+              })}
+            </ul>
+          )}
+          <p className="mt-3 text-xs text-muted-foreground">
+            ביטול לקוח וביטול מול הרשות מתועדים בנפרד.
+          </p>
+        </section>
+
+        <section className="rounded-xl border border-border bg-background p-5">
+          <h2 className="font-bold text-ink">עדכונים אחרונים</h2>
+          {changes.length === 0 ? (
+            <p className="mt-3 text-sm text-muted-foreground">אין עדכונים.</p>
+          ) : (
+            <ul className="mt-3 space-y-2 text-sm">
+              {changes.map((entry, index) => (
+                <li key={`${entry.changedAt}-${index}`}>
+                  {entry.text}{" "}
+                  <small className="text-muted-foreground">
+                    · {formatIsraelDayMonthTime(entry.changedAt)} · {entry.user}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
     </div>
   );

@@ -146,8 +146,8 @@ export default async function SettingsPage() {
                 <form action={moveReasonAction.bind(null, reason.id, "up")}>
                   <Button
                     type="submit"
-                    size="sm"
                     variant="ghost"
+                    className="size-11 p-0 text-lg"
                     disabled={index === 0}
                     aria-label="הזזה למעלה"
                   >
@@ -157,8 +157,8 @@ export default async function SettingsPage() {
                 <form action={moveReasonAction.bind(null, reason.id, "down")}>
                   <Button
                     type="submit"
-                    size="sm"
                     variant="ghost"
+                    className="size-11 p-0 text-lg"
                     disabled={index === reasons.length - 1}
                     aria-label="הזזה למטה"
                   >
@@ -172,7 +172,7 @@ export default async function SettingsPage() {
                     !reason.is_active,
                   )}
                 >
-                  <Button type="submit" size="sm" variant="outline">
+                  <Button type="submit" variant="outline">
                     {reason.is_active ? "הסתרה" : "הצגה"}
                   </Button>
                 </form>

@@ -41,8 +41,10 @@ const BASE =
 export function SectionTabs() {
   const pathname = usePathname();
   return (
-    <nav aria-label="הנקיק השחור" className="-mx-1 overflow-x-auto px-1 pb-1">
-      <ul className="flex gap-1.5">
+    // Wraps instead of scrolling sideways: five tabs fit in two rows on a phone, and the active
+    // one can never sit hidden off-screen.
+    <nav aria-label="הנקיק השחור">
+      <ul className="flex flex-wrap gap-1.5">
         {TABS.map((tab) => (
           <li key={tab.label}>
             {tab.comingSoon ? (

@@ -49,6 +49,7 @@ export default async function CancelBookingPage({
       ) : (
         <ActionForm
           action={cancelBookingAction.bind(null, id)}
+          destructive
           submitLabel="רישום ביטול"
           cancelHref={dayPath(booking.tour_date)}
         >

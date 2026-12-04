@@ -21,7 +21,8 @@ async function createUser(role: "admin" | "customer"): Promise<string> {
     password: PASSWORD,
     email_confirm: true,
   });
-  if (error || !data.user) throw new Error(`createUser failed: ${error?.message}`);
+  if (error || !data.user)
+    throw new Error(`createUser failed: ${error?.message}`);
   if (role === "admin") {
     const { error: roleError } = await service
       .from("profiles")
@@ -54,7 +55,9 @@ test.describe("Black Canyon admin", () => {
     expect(section.status()).toBeGreaterThanOrEqual(300);
     expect(section.status()).toBeLessThan(400);
 
-    const csv = await request.get(`${BLACK_CANYON}/export/bookings`, { maxRedirects: 0 });
+    const csv = await request.get(`${BLACK_CANYON}/export/bookings`, {
+      maxRedirects: 0,
+    });
     expect(csv.status()).toBeGreaterThanOrEqual(300);
     expect(csv.status()).toBeLessThan(400);
     expect(csv.headers()["content-type"] ?? "").not.toContain("text/csv");
@@ -66,7 +69,9 @@ test.describe("Black Canyon admin", () => {
     const email = await createUser("customer");
     await signIn(page, email);
     // The admin login rejects non-admins, so hit the endpoints with whatever session exists.
-    const csv = await page.request.get(`${BLACK_CANYON}/export/bookings`, { maxRedirects: 0 });
+    const csv = await page.request.get(`${BLACK_CANYON}/export/bookings`, {
+      maxRedirects: 0,
+    });
     expect(csv.headers()["content-type"] ?? "").not.toContain("text/csv");
   });
 
@@ -79,10 +84,16 @@ test.describe("Black Canyon admin", () => {
 
     const day = farFutureDate();
     const submit = () =>
-      page.locator("button[type=submit]").filter({ hasNotText: "יציאה" }).first().click();
+      page
+        .locator("button[type=submit]")
+        .filter({ hasNotText: "יציאה" })
+        .first()
+        .click();
 
     // 1. A reservation with an amount due on a fresh day.
-    await page.goto(`${BLACK_CANYON}/day/${day}/reservations/new`, { waitUntil: "networkidle" });
+    await page.goto(`${BLACK_CANYON}/day/${day}/reservations/new`, {
+      waitUntil: "networkidle",
+    });
     await page.fill("input[name=seats]", "10");
     await page.fill("input[name=amount_due]", "1000");
     await page.fill("input[name=reference]", "NK-CI");
@@ -90,16 +101,26 @@ test.describe("Black Canyon admin", () => {
     await expect(page.getByText("התיאום נוסף")).toBeVisible();
 
     // 2. A booking whose name is a spreadsheet formula (must be neutralized in the CSV).
-    await page.goto(`${BLACK_CANYON}/bookings/new?date=${day}`, { waitUntil: "networkidle" });
-    await page.fill("input[name=contact_name]", '=HYPERLINK("http://evil.example","x")');
+    await page.goto(`${BLACK_CANYON}/bookings/new?date=${day}`, {
+      waitUntil: "networkidle",
+    });
+    await page.fill(
+      "input[name=contact_name]",
+      '=HYPERLINK("http://evil.example","x")',
+    );
     await page.fill("input[name=phone]", "050-222-3344");
     await submit();
-    await expect(page.getByText("ההזמנה נשמרה")).toBeVisible();
+    await expect(page.getByText(/ההזמנה של .* נשמרה/)).toBeVisible();
 
     // 3. A payment against the reservation shows up with its notice.
     await page.goto(`${BLACK_CANYON}/debts`, { waitUntil: "networkidle" });
-    const option = page.locator("select[name=reservation_id] option", { hasText: "NK-CI" }).first();
-    await page.selectOption("select[name=reservation_id]", await option.getAttribute("value"));
+    const option = page
+      .locator("select[name=reservation_id] option", { hasText: "NK-CI" })
+      .first();
+    await page.selectOption(
+      "select[name=reservation_id]",
+      await option.getAttribute("value"),
+    );
     await page.fill("input[name=amount]", "400");
     await submit();
     await expect(page.getByText(/נרשם תשלום: ₪400/)).toBeVisible();
@@ -108,7 +129,9 @@ test.describe("Black Canyon admin", () => {
     expect(page.url()).not.toMatch(/notice|error/);
     await page.reload({ waitUntil: "networkidle" });
     await expect(page.getByText(/נרשם תשלום: ₪400/)).toHaveCount(0);
-    await page.goto(`${BLACK_CANYON}/debts?error=${encodeURIComponent("התקשרו מיד")}`);
+    await page.goto(
+      `${BLACK_CANYON}/debts?error=${encodeURIComponent("התקשרו מיד")}`,
+    );
     await expect(page.getByText("התקשרו מיד")).toHaveCount(0);
 
     // 4. The CSV is safe to open in a spreadsheet and not cacheable.

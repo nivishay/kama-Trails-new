@@ -43,6 +43,13 @@ export function hebrewLongDate(iso: string): string {
   return `${hebrewShortDate(iso)} ${parseIsoDate(iso).getUTCFullYear()}`;
 }
 
+/** Short date, with the year only when it isn't `currentYear` ("15 ביולי" / "15 ביולי 2027"). */
+export function hebrewDateInContext(iso: string, currentYear: number): string {
+  return parseIsoDate(iso).getUTCFullYear() === currentYear
+    ? hebrewShortDate(iso)
+    : hebrewLongDate(iso);
+}
+
 /** "2027-07-15" → "חמישי" (shown as "יום חמישי") */
 export function hebrewWeekday(iso: string): string {
   return HEBREW_WEEKDAYS[parseIsoDate(iso).getUTCDay()];

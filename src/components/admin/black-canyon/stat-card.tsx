@@ -28,9 +28,13 @@ export function StatCard({
   href,
 }: StatCardProps) {
   const body = (
-    <div className={cn("h-full rounded-xl border p-4", TONE_CLASSES[tone])}>
+    <div
+      className={cn("h-full min-w-0 rounded-xl border p-4", TONE_CLASSES[tone])}
+    >
       <div className="text-sm text-muted-foreground">{label}</div>
-      <div className="mt-2 text-3xl font-bold text-ink">{value}</div>
+      <div className="mt-2 text-2xl font-bold break-words text-ink tabular-nums sm:text-3xl">
+        {value}
+      </div>
       {hint ? (
         <div className="mt-1 text-xs text-muted-foreground">{hint}</div>
       ) : null}

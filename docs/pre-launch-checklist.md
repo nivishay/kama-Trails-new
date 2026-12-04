@@ -433,6 +433,12 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
 - [ ] **Apply migration `20261204160000_bc_status_guards.sql`** after the Phase 6–7 one (Preview,
   then prod): confirm only from not-submitted/submitted/rejected; changes only on a confirmed
   reservation. Review fix.
+- [ ] **UX review leftovers (not fixed yet):** the global admin header takes ~185px on phones
+  (shared `admin-sidebar.tsx`, not Black Canyon); money shows agorot only when present, so one
+  column can mix "₪512,170.50" and "₪20,800"; debts dates are numeric while other screens use
+  "23 בפברואר"; confirm accepts more approved seats than requested without a warning; attendance
+  "fewer came" doesn't require an absence reason; an approved "cancel" change still shows the full
+  amount due as open debt (product decision with Stav). Review of Dec 2026.
 - [ ] **CSV export contains PII and is not audit-logged.** Admin-only (403 otherwise). Decide if
   exports need an audit row. `black-canyon/export/bookings/route.ts`. Phase 6.
 - [ ] **Anonymization execution is not exposed in the UI** (dry run only) and not scheduled; see the

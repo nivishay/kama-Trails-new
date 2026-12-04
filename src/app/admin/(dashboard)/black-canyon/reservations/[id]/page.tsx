@@ -184,10 +184,10 @@ export default async function ReservationDetailPage({
             </ul>
           )}
           <Link
-            href={debtsPath() as Route}
+            href={debtsPath(id) as Route}
             className="mt-3 inline-block text-sm font-medium text-primary hover:underline"
           >
-            רישום תשלום בעמוד החובות
+            רישום תשלום לתיאום הזה
           </Link>
         </section>
       </div>

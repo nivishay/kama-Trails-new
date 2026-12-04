@@ -23,6 +23,7 @@ import {
   updateBooking,
 } from "@/lib/admin/black-canyon/operations";
 import { fetchBooking } from "@/lib/admin/black-canyon/queries";
+import { participantsCount } from "@/lib/admin/black-canyon/day-view";
 import {
   MISSING_RECORD_ERROR,
   attempt,
@@ -128,7 +129,7 @@ export async function createBookingAction(
   const { participants, contactName, day } = input.value;
   return redirectWithNotice(
     dayPath(day),
-    `ההזמנה נשמרה: ${participants} מקומות ל${contactName}`,
+    `ההזמנה של ${contactName} נשמרה (${participantsCount(participants)})`,
   );
 }
 

@@ -44,6 +44,7 @@ export default async function CancelByAuthorityPage({
       </div>
       <ActionForm
         action={cancelByAuthorityAction.bind(null, date, id)}
+        destructive
         submitLabel="רישום ביטול"
         cancelHref={dayPath(date)}
       />

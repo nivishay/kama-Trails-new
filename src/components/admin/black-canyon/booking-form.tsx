@@ -66,6 +66,11 @@ function AvailabilityStrip({ day }: { day: string }) {
         <b>{Math.abs(availability.balance ?? 0)}</b>
       </span>
       {availability.pill ? <StatusPill label={availability.pill} /> : null}
+      {(availability.balance ?? 0) <= 0 ? (
+        <p role="note" className="basis-full font-medium text-amber-800">
+          אין מקומות פנויים ביום הזה. הזמנה נוספת תיצור חוסר מול הרשות.
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -87,8 +92,12 @@ export function BookingForm({
   cancelHref: string;
 }) {
   const [day, setDay] = useState(initial.day);
+  // Cancelling goes through the cancel screen (partial / full, with its own confirmation), so the
+  // status list only offers "cancelled" to a booking that already is.
   const seatStatuses = Object.values(SEAT_STATUS).filter(
-    (status) => mode === "edit" || status !== SEAT_STATUS.CANCELLED,
+    (status) =>
+      status !== SEAT_STATUS.CANCELLED ||
+      initial.seat_status === SEAT_STATUS.CANCELLED,
   );
 
   return (

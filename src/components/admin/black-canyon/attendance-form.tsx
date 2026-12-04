@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import type { BlackCanyonFormState } from "@/app/admin/(dashboard)/black-canyon/actions";
 
 // Records how many of a past booking's participants actually came, inline in the day table.
-// Everyone came ⇒ the database clears the reason and note.
+// Everyone came ⇒ the database clears the reason and note. Submitted via onSubmit so a failed
+// save keeps what was typed (React 19 resets forms that use an action prop).
 
 export function AttendanceForm({
   action,
@@ -30,10 +31,16 @@ export function AttendanceForm({
     FormData
   >(action, {});
   const inputClass =
-    "min-h-9 rounded-lg border border-border bg-background px-2 py-1 text-sm";
+    "min-h-11 rounded-lg border border-border bg-background px-2 py-1 text-sm";
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(() => formAction(formData));
+  }
 
   return (
-    <form action={formAction} className="flex flex-wrap items-center gap-2">
+    <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
       <input
         type="number"
         name="attended"
@@ -67,7 +74,7 @@ export function AttendanceForm({
         placeholder="אם הייתה"
         className={`${inputClass} w-32`}
       />
-      <Button type="submit" size="sm" variant="outline" disabled={pending}>
+      <Button type="submit" variant="outline" disabled={pending}>
         {pending ? "שומר…" : "שמירה"}
       </Button>
       {state.saved ? (

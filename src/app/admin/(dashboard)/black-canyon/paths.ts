@@ -40,7 +40,11 @@ export function reservationPath(id: string): string {
   return `${BLACK_CANYON_ROOT}/reservations/${id}`;
 }
 
-export function debtsPath(): string {
+/** The debts screen; with a reservation id, its payment form opens preselected on it. */
+export function debtsPath(reservationId?: string): string {
+  if (reservationId) {
+    return `${BLACK_CANYON_ROOT}/debts?reservation=${encodeURIComponent(reservationId)}#payment`;
+  }
   return `${BLACK_CANYON_ROOT}/debts`;
 }
 

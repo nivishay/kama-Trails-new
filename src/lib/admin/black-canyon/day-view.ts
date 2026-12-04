@@ -87,6 +87,11 @@ export function participantsText(booking: BookingRow): string {
     : String(booking.participants);
 }
 
+/** "משתתף אחד" / "5 משתתפים" — Hebrew needs the singular form for one. */
+export function participantsCount(count: number): string {
+  return count === 1 ? "משתתף אחד" : `${count} משתתפים`;
+}
+
 /** "08:30:00" → "08:30". */
 function formatCutoff(cutoff: string): string {
   return cutoff.slice(0, 5);

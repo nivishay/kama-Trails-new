@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   greetingForHour,
+  hebrewDateInContext,
   hebrewLongDate,
   hebrewMonthName,
   hebrewShortDate,
@@ -51,5 +52,15 @@ describe("greetingForHour", () => {
     [23, "ערב טוב"],
   ])("hour %i → %s", (hour, greeting) => {
     expect(greetingForHour(hour)).toBe(greeting);
+  });
+});
+
+describe("hebrewDateInContext", () => {
+  it("omits the year for the current year", () => {
+    expect(hebrewDateInContext("2026-07-15", 2026)).toBe("15 ביולי");
+  });
+
+  it("adds the year for any other year", () => {
+    expect(hebrewDateInContext("2027-02-23", 2026)).toBe("23 בפברואר 2027");
   });
 });

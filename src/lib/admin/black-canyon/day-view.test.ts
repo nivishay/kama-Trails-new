@@ -3,6 +3,7 @@ import {
   activeBookingsCount,
   deadlineLine,
   participantsText,
+  participantsCount,
   pastDayCounts,
   referenceLabel,
   reservationLine,
@@ -181,5 +182,15 @@ describe("activeBookingsCount", () => {
     });
 
     expect(activeBookingsCount(day)).toBe(3);
+  });
+});
+
+describe("participantsCount", () => {
+  it("uses the singular for one participant", () => {
+    expect(participantsCount(1)).toBe("משתתף אחד");
+  });
+
+  it("uses the plural otherwise", () => {
+    expect(participantsCount(5)).toBe("5 משתתפים");
   });
 });

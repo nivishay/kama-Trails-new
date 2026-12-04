@@ -23,7 +23,12 @@ import { ils } from "@/lib/admin/black-canyon/money";
 import type { Route } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { BLACK_CANYON_ROOT, newBookingPath } from "./paths";
+import {
+  BLACK_CANYON_ROOT,
+  bookingsPath,
+  debtsPath,
+  newBookingPath,
+} from "./paths";
 import type {
   AttentionItem,
   DaySummary,
@@ -37,7 +42,10 @@ function dayHref(date: string): Route {
 
 function AttentionPanel({ items }: { items: AttentionItem[] }) {
   return (
-    <section className="rounded-xl border border-border bg-background p-5">
+    <section
+      id="attention"
+      className="scroll-mt-4 rounded-xl border border-border bg-background p-5"
+    >
       <h2 className="font-bold text-ink">כדאי לבדוק היום</h2>
       {items.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">
@@ -154,10 +162,12 @@ export default async function BlackCanyonHomePage() {
           label="דורש בדיקה"
           value={overview.attentionItems.length}
           tone={overview.attentionItems.length > 0 ? "red" : "default"}
+          href={"#attention" as Route}
         />
         <StatCard
           label="חוב לקוחות"
           value={ils(customer.totalOpen)}
+          href={bookingsPath() as Route}
           hint={
             <>
               {customer.openCount} הזמנות לא שולמו במלואן
@@ -170,6 +180,7 @@ export default async function BlackCanyonHomePage() {
         <StatCard
           label="חוב פתוח לרשות"
           value={ils(authority.totalOpen)}
+          href={debtsPath() as Route}
           tone={authority.totalOpen > 0 ? "amber" : "default"}
           hint={
             authority.amountMissingCount > 0
