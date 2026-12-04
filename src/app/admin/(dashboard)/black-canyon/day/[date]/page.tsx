@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AttendanceForm } from "@/components/admin/black-canyon/attendance-form";
-import { NoticeBanner } from "@/components/admin/black-canyon/notice-banner";
+import { FlashBanner } from "@/components/admin/black-canyon/flash-banner";
 import { StatusPill } from "@/components/admin/black-canyon/status-pill";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -15,7 +15,6 @@ import {
   editBookingPath,
   newBookingPath,
   newReservationPath,
-  readNotice,
   reservationPath,
 } from "../../paths";
 import { statusLabel, summarizeDay } from "@/lib/admin/black-canyon/attention";
@@ -58,6 +57,7 @@ import {
   type ReservationStatus,
   type StatusLabel,
 } from "@/lib/admin/black-canyon/types";
+import { readFlash } from "../../flash-redirect";
 
 // One tour day: INPA reservations, customer bookings, recent changes, and the actions on them
 // (attendance, edit/cancel a booking, add/confirm/cancel a reservation).
@@ -184,13 +184,10 @@ function BookingRowView({
 
 export default async function DayPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ date: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { date } = await params;
-  const notice = readNotice(await searchParams);
   try {
     parseIsoDate(date);
   } catch {
@@ -252,7 +249,7 @@ export default async function DayPage({
         </div>
       </header>
 
-      <NoticeBanner message={notice} />
+      <FlashBanner flash={await readFlash()} />
 
       {cancelledReservations.map((reservation) => (
         <div

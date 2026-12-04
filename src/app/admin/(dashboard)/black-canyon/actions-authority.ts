@@ -1,6 +1,5 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
   parseChangeForm,
@@ -23,13 +22,8 @@ import {
   type BlackCanyonFormState,
 } from "./action-helpers";
 import { NOT_ALLOWED_MESSAGE, adminClientOrNull } from "./admin-client";
-import {
-  BLACK_CANYON_ROOT,
-  debtsPath,
-  reservationPath,
-  withError,
-  withNotice,
-} from "./paths";
+import { BLACK_CANYON_ROOT, debtsPath, reservationPath } from "./paths";
+import { redirectWithError, redirectWithNotice } from "./flash-redirect";
 
 // Server actions for the authority side: reservation detail (edit, changes) and the debts
 // payment form. Same shape as actions.ts: verified admin → parse → one RPC → redirect.
@@ -51,7 +45,7 @@ export async function updateReservationAction(
   if (error) return failed(error);
 
   revalidatePath(BLACK_CANYON_ROOT, "layout");
-  redirect(withNotice(reservationPath(reservationId), "התיאום עודכן"));
+  return redirectWithNotice(reservationPath(reservationId), "התיאום עודכן");
 }
 
 export async function addChangeAction(
@@ -71,7 +65,7 @@ export async function addChangeAction(
   if (error) return failed(error);
 
   revalidatePath(BLACK_CANYON_ROOT, "layout");
-  redirect(withNotice(reservationPath(reservationId), "השינוי נרשם"));
+  return redirectWithNotice(reservationPath(reservationId), "השינוי נרשם");
 }
 
 /** Approve or reject a requested change. A plain button form: failures come back as a banner. */
@@ -82,20 +76,18 @@ export async function decideChangeAction(
 ): Promise<void> {
   const destination = reservationPath(reservationId);
   if (!isUuid(reservationId) || !isUuid(changeId)) {
-    redirect(withError(BLACK_CANYON_ROOT, MISSING_RECORD_ERROR));
+    return redirectWithError(BLACK_CANYON_ROOT, MISSING_RECORD_ERROR);
   }
   const client = await adminClientOrNull();
-  if (!client) redirect(withError(destination, NOT_ALLOWED_MESSAGE));
+  if (!client) return redirectWithError(destination, NOT_ALLOWED_MESSAGE);
 
   const error = await attempt(() => decideChange(client, changeId, decision));
-  if (error) redirect(withError(destination, error));
+  if (error) return redirectWithError(destination, error);
 
   revalidatePath(BLACK_CANYON_ROOT, "layout");
-  redirect(
-    withNotice(
-      destination,
-      decision === "approved" ? "השינוי אושר" : "השינוי נדחה",
-    ),
+  return redirectWithNotice(
+    destination,
+    decision === "approved" ? "השינוי אושר" : "השינוי נדחה",
   );
 }
 
@@ -118,7 +110,8 @@ export async function recordPaymentAction(
 
   revalidatePath(BLACK_CANYON_ROOT, "layout");
   const label = payment.value.kind === "refund" ? "זיכוי" : "תשלום";
-  redirect(
-    withNotice(debtsPath(), `נרשם ${label}: ${ils(payment.value.amount)}`),
+  return redirectWithNotice(
+    debtsPath(),
+    `נרשם ${label}: ${ils(payment.value.amount)}`,
   );
 }

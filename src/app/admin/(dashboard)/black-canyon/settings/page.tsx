@@ -1,8 +1,7 @@
 import { ActionForm } from "@/components/admin/black-canyon/action-form";
 import { AnonymizeCheck } from "@/components/admin/black-canyon/anonymize-check";
-import { ErrorBanner } from "@/components/admin/black-canyon/error-banner";
 import { FIELD_CLASS, Field } from "@/components/admin/black-canyon/form-field";
-import { NoticeBanner } from "@/components/admin/black-canyon/notice-banner";
+import { FlashBanner } from "@/components/admin/black-canyon/flash-banner";
 import { Button } from "@/components/ui/button";
 import {
   fetchAbsenceReasons,
@@ -17,16 +16,11 @@ import {
   setReasonActiveAction,
   updateBusinessRulesAction,
 } from "../actions-settings";
-import { readError, readNotice } from "../paths";
+import { readFlash } from "../flash-redirect";
 
 const CUTOFF_DISPLAY_LENGTH = 5; // "HH:MM" from the stored "HH:MM:SS"
 
-export default async function SettingsPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const query = await searchParams;
+export default async function SettingsPage() {
   const client = await createSupabaseServerClient();
   const [rules, reasons] = await Promise.all([
     fetchBusinessRules(client),
@@ -35,8 +29,7 @@ export default async function SettingsPage({
 
   return (
     <div className="space-y-8">
-      <NoticeBanner message={readNotice(query)} />
-      <ErrorBanner message={readError(query)} />
+      <FlashBanner flash={await readFlash()} />
       <h1 className="text-2xl font-bold text-ink">הגדרות</h1>
 
       <section className="rounded-xl border border-border bg-background p-5">

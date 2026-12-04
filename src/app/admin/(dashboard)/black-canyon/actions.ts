@@ -31,12 +31,8 @@ import {
   type BlackCanyonFormState,
 } from "./action-helpers";
 import { NOT_ALLOWED_MESSAGE, adminClientOrNull } from "./admin-client";
-import {
-  BLACK_CANYON_ROOT,
-  dayPath,
-  newReservationPath,
-  withNotice,
-} from "./paths";
+import { BLACK_CANYON_ROOT, dayPath, newReservationPath } from "./paths";
+import { redirectWithNotice } from "./flash-redirect";
 
 // Server actions for the Black Canyon write screens. Each one: parse the form (friendly Hebrew
 // errors) → call one RPC (the database enforces the rules and writes the audit trail) → redirect
@@ -71,7 +67,7 @@ export async function addReservationAction(
   if (error) return failed(error);
 
   revalidatePath(BLACK_CANYON_ROOT, "layout");
-  redirect(withNotice(dayPath(date), "התיאום נוסף"));
+  return redirectWithNotice(dayPath(date), "התיאום נוסף");
 }
 
 export async function confirmReservationAction(
@@ -94,7 +90,7 @@ export async function confirmReservationAction(
   if (error) return failed(error);
 
   revalidatePath(BLACK_CANYON_ROOT, "layout");
-  redirect(withNotice(dayPath(date), "האישור נרשם"));
+  return redirectWithNotice(dayPath(date), "האישור נרשם");
 }
 
 export async function cancelByAuthorityAction(
@@ -111,7 +107,7 @@ export async function cancelByAuthorityAction(
   if (error) return failed(error);
 
   revalidatePath(BLACK_CANYON_ROOT, "layout");
-  redirect(withNotice(dayPath(date), "נרשם ביטול על ידי הרשות"));
+  return redirectWithNotice(dayPath(date), "נרשם ביטול על ידי הרשות");
 }
 
 // --- Customer bookings ----------------------------------------------------------------------
@@ -130,11 +126,9 @@ export async function createBookingAction(
 
   revalidatePath(BLACK_CANYON_ROOT, "layout");
   const { participants, contactName, day } = input.value;
-  redirect(
-    withNotice(
-      dayPath(day),
-      `ההזמנה נשמרה: ${participants} מקומות ל${contactName}`,
-    ),
+  return redirectWithNotice(
+    dayPath(day),
+    `ההזמנה נשמרה: ${participants} מקומות ל${contactName}`,
   );
 }
 
@@ -159,7 +153,7 @@ export async function updateBookingAction(
   const landing = changes.value.day
     ? dayPath(changes.value.day)
     : BLACK_CANYON_ROOT;
-  redirect(withNotice(landing, "ההזמנה עודכנה"));
+  return redirectWithNotice(landing, "ההזמנה עודכנה");
 }
 
 export async function cancelBookingAction(
@@ -191,7 +185,7 @@ export async function cancelBookingAction(
     : `${booking.contact_name}: ביטול חלקי ${booking.participants} ← ${
         decision.value.kind === "partial" ? decision.value.newParticipants : ""
       }`;
-  redirect(withNotice(dayPath(booking.tour_date), notice));
+  return redirectWithNotice(dayPath(booking.tour_date), notice);
 }
 
 export async function recordAttendanceAction(

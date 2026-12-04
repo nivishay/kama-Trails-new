@@ -103,6 +103,13 @@ test.describe("Black Canyon admin", () => {
     await page.fill("input[name=amount]", "400");
     await submit();
     await expect(page.getByText(/נרשם תשלום: ₪400/)).toBeVisible();
+    // The banner travels in a one-time cookie: never in the URL, gone after a reload, and a
+    // crafted ?error= link shows nothing.
+    expect(page.url()).not.toMatch(/notice|error/);
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(page.getByText(/נרשם תשלום: ₪400/)).toHaveCount(0);
+    await page.goto(`${BLACK_CANYON}/debts?error=${encodeURIComponent("התקשרו מיד")}`);
+    await expect(page.getByText("התקשרו מיד")).toHaveCount(0);
 
     // 4. The CSV is safe to open in a spreadsheet and not cacheable.
     const response = await page.request.get(

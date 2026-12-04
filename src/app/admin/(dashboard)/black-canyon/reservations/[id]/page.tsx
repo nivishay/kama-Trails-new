@@ -2,9 +2,8 @@ import type { Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/admin/black-canyon/action-form";
-import { ErrorBanner } from "@/components/admin/black-canyon/error-banner";
 import { FIELD_CLASS, Field } from "@/components/admin/black-canyon/form-field";
-import { NoticeBanner } from "@/components/admin/black-canyon/notice-banner";
+import { FlashBanner } from "@/components/admin/black-canyon/flash-banner";
 import { StatusPill } from "@/components/admin/black-canyon/status-pill";
 import { Button } from "@/components/ui/button";
 import { approvedSeats } from "@/lib/admin/black-canyon/capacity";
@@ -32,7 +31,8 @@ import {
   decideChangeAction,
   updateReservationAction,
 } from "../../actions-authority";
-import { dayPath, debtsPath, readError, readNotice } from "../../paths";
+import { dayPath, debtsPath } from "../../paths";
+import { readFlash } from "../../flash-redirect";
 
 const STATUS_TONE: Record<string, Tone> = {
   confirmed: "ok",
@@ -51,13 +51,10 @@ function SummaryItem({ label, value }: { label: string; value: string }) {
 
 export default async function ReservationDetailPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
-  const query = await searchParams;
   if (!isUuidLike(id)) notFound();
 
   const client = await createSupabaseServerClient();
@@ -83,8 +80,7 @@ export default async function ReservationDetailPage({
       >
         → חזרה ליום
       </Link>
-      <NoticeBanner message={readNotice(query)} />
-      <ErrorBanner message={readError(query)} />
+      <FlashBanner flash={await readFlash()} />
 
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>

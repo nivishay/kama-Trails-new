@@ -1,8 +1,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { StatusPill } from "@/components/admin/black-canyon/status-pill";
-import { ErrorBanner } from "@/components/admin/black-canyon/error-banner";
-import { NoticeBanner } from "@/components/admin/black-canyon/notice-banner";
+import { FlashBanner } from "@/components/admin/black-canyon/flash-banner";
 import { FIELD_CLASS } from "@/components/admin/black-canyon/form-field";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,10 +27,9 @@ import {
   dayPath,
   editBookingPath,
   exportBookingsPath,
-  readError,
   newBookingPath,
-  readNotice,
 } from "../paths";
+import { readFlash } from "../flash-redirect";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -57,8 +55,7 @@ export default async function BookingsPage({
 
   return (
     <div className="space-y-6">
-      <NoticeBanner message={readNotice(params)} />
-      <ErrorBanner message={readError(params)} />
+      <FlashBanner flash={await readFlash()} />
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-ink">הזמנות</h1>
         <Button asChild>

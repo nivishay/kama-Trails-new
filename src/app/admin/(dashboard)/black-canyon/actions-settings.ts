@@ -25,12 +25,8 @@ import {
   type BlackCanyonFormState,
 } from "./action-helpers";
 import { NOT_ALLOWED_MESSAGE, adminClientOrNull } from "./admin-client";
-import {
-  BLACK_CANYON_ROOT,
-  settingsPath,
-  withError,
-  withNotice,
-} from "./paths";
+import { BLACK_CANYON_ROOT, settingsPath } from "./paths";
+import { redirectWithError, redirectWithNotice } from "./flash-redirect";
 
 // Server actions for the settings screen. Business rules drive the deadline flags and default
 // prices, so every save goes through the verified-admin check and the parsers' bounds.
@@ -48,7 +44,7 @@ export async function updateBusinessRulesAction(
   if (error) return failed(error);
 
   revalidatePath(BLACK_CANYON_ROOT, "layout");
-  redirect(withNotice(settingsPath(), "ההגדרות נשמרו"));
+  return redirectWithNotice(settingsPath(), "ההגדרות נשמרו");
 }
 
 export async function addAbsenceReasonAction(
@@ -70,7 +66,7 @@ export async function addAbsenceReasonAction(
   if (error) return failed(error);
 
   revalidatePath(BLACK_CANYON_ROOT, "layout");
-  redirect(withNotice(settingsPath(), "הסיבה נוספה"));
+  return redirectWithNotice(settingsPath(), "הסיבה נוספה");
 }
 
 export async function renameAbsenceReasonAction(
@@ -90,7 +86,7 @@ export async function renameAbsenceReasonAction(
   if (error) return failed(error);
 
   revalidatePath(BLACK_CANYON_ROOT, "layout");
-  redirect(withNotice(settingsPath(), "השם עודכן"));
+  return redirectWithNotice(settingsPath(), "השם עודכן");
 }
 
 /** Hide or show a reason (never deletes: old bookings keep the reason they were given). */
@@ -99,18 +95,19 @@ export async function setReasonActiveAction(
   isActive: boolean,
 ): Promise<void> {
   if (!isUuid(reasonId))
-    redirect(withError(settingsPath(), MISSING_RECORD_ERROR));
+    return redirectWithError(settingsPath(), MISSING_RECORD_ERROR);
   const client = await adminClientOrNull();
-  if (!client) redirect(withError(settingsPath(), NOT_ALLOWED_MESSAGE));
+  if (!client) return redirectWithError(settingsPath(), NOT_ALLOWED_MESSAGE);
 
   const error = await attempt(() =>
     setAbsenceReasonActive(client, reasonId, isActive),
   );
-  if (error) redirect(withError(settingsPath(), error));
+  if (error) return redirectWithError(settingsPath(), error);
 
   revalidatePath(BLACK_CANYON_ROOT, "layout");
-  redirect(
-    withNotice(settingsPath(), isActive ? "הסיבה מוצגת" : "הסיבה הוסתרה"),
+  return redirectWithNotice(
+    settingsPath(),
+    isActive ? "הסיבה מוצגת" : "הסיבה הוסתרה",
   );
 }
 
@@ -119,9 +116,9 @@ export async function moveReasonAction(
   direction: "up" | "down",
 ): Promise<void> {
   if (!isUuid(reasonId))
-    redirect(withError(settingsPath(), MISSING_RECORD_ERROR));
+    return redirectWithError(settingsPath(), MISSING_RECORD_ERROR);
   const client = await adminClientOrNull();
-  if (!client) redirect(withError(settingsPath(), NOT_ALLOWED_MESSAGE));
+  if (!client) return redirectWithError(settingsPath(), NOT_ALLOWED_MESSAGE);
 
   const error = await attempt(async () => {
     const reasons = await fetchAbsenceReasons(client);
@@ -129,7 +126,7 @@ export async function moveReasonAction(
       await setAbsenceReasonOrder(client, update.id, update.sort_order);
     }
   });
-  if (error) redirect(withError(settingsPath(), error));
+  if (error) return redirectWithError(settingsPath(), error);
 
   revalidatePath(BLACK_CANYON_ROOT, "layout");
   redirect(settingsPath());

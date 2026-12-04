@@ -423,9 +423,9 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
   cancel flows; extend it if those should block merges.
 - [ ] **Booking cancel does not adjust price / paid / payment status** (same as Django; design §12).
   Confirm with Stav whether a refund-pending status should be set automatically. Phase 5.
-- [ ] **Notice banner text comes from the URL** (`?notice=…`, capped at 200 chars, rendered as plain
-  text). Harmless (no HTML), but anyone with a link can display a message to a logged-in admin;
-  switch to a cookie/flash message if that matters. `black-canyon/paths.ts`. Phase 5.
+- [x] **Notice banners no longer come from the URL**: a one-time `bc_flash` cookie (scoped to
+  `/admin/black-canyon`, 60 s, SameSite=Strict) carries them, so customer names stay out of URLs/logs
+  and a crafted link cannot show an admin a fake banner. `src/lib/admin/black-canyon/flash.ts`.
 - [ ] **Apply migration `20261204140000_bc_settings_and_detail.sql`** (absence-reason `is_active`, audit,
   `bc_update_reservation`) to Preview, then prod, **before** merging code that uses it: the day page,
   attendance and CSV export select `is_active` and error without it. Authored only; applied to a

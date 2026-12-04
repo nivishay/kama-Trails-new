@@ -1,9 +1,8 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/admin/black-canyon/action-form";
-import { ErrorBanner } from "@/components/admin/black-canyon/error-banner";
 import { FIELD_CLASS, Field } from "@/components/admin/black-canyon/form-field";
-import { NoticeBanner } from "@/components/admin/black-canyon/notice-banner";
+import { FlashBanner } from "@/components/admin/black-canyon/flash-banner";
 import { StatCard } from "@/components/admin/black-canyon/stat-card";
 import { StatusPill } from "@/components/admin/black-canyon/status-pill";
 import {
@@ -21,7 +20,8 @@ import {
 } from "@/lib/admin/black-canyon/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { recordPaymentAction } from "../actions-authority";
-import { dayPath, readError, readNotice, reservationPath } from "../paths";
+import { dayPath, reservationPath } from "../paths";
+import { readFlash } from "../flash-redirect";
 
 function slashDate(iso: string): string {
   return iso.split("-").reverse().join("/");
@@ -95,20 +95,14 @@ function DebtsTable({ rows }: { rows: ReservationDebt[] }) {
   );
 }
 
-export default async function DebtsPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const query = await searchParams;
+export default async function DebtsPage() {
   const client = await createSupabaseServerClient();
   const debts = authorityDebts(await fetchDebtReservations(client));
   const payable = [...debts.rows, ...debts.checkRefund];
 
   return (
     <div className="space-y-6">
-      <NoticeBanner message={readNotice(query)} />
-      <ErrorBanner message={readError(query)} />
+      <FlashBanner flash={await readFlash()} />
       <h1 className="text-2xl font-bold text-ink">חובות מול הרשות</h1>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
