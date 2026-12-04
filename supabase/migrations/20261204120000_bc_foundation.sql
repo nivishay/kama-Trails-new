@@ -385,23 +385,34 @@ create policy "bc_business_rules: admin update" on public.bc_business_rules
 create policy "bc_audit_log: admin select" on public.bc_audit_log
   for select to authenticated using (public.is_admin());
 
--- Belt and braces on top of RLS: the public roles get no access at all, and the signed-in role
--- loses DELETE/TRUNCATE everywhere and every write on the audit log. Supabase's default grants
--- would otherwise hand them out.
+-- Table privileges, stated EXPLICITLY. Newer Supabase stacks no longer auto-grant new public tables
+-- to the API roles (the older default did, and a from-scratch local DB follows the newer one), so
+-- relying on defaults would either lock the app out or hand out more than intended. RLS above then
+-- narrows these further to admins.
+--   • anon: nothing at all.
+--   • authenticated: read/insert/update, never delete/truncate. The audit log is read-only and the
+--     single settings row can be edited but not created.
+--   • service_role: full access, for trusted server-side jobs and test setup (it bypasses RLS).
 revoke all on
   public.bc_tour_days, public.bc_tours, public.bc_authority_reservations,
   public.bc_authority_changes, public.bc_authority_payments, public.bc_absence_reasons,
   public.bc_bookings, public.bc_business_rules, public.bc_audit_log
-  from anon;
+  from anon, authenticated;
 
-revoke delete, truncate on
+grant select, insert, update on
+  public.bc_tour_days, public.bc_tours, public.bc_authority_reservations,
+  public.bc_authority_changes, public.bc_authority_payments, public.bc_absence_reasons,
+  public.bc_bookings
+  to authenticated;
+
+grant select, update on public.bc_business_rules to authenticated;
+grant select on public.bc_audit_log to authenticated;
+
+grant all on
   public.bc_tour_days, public.bc_tours, public.bc_authority_reservations,
   public.bc_authority_changes, public.bc_authority_payments, public.bc_absence_reasons,
   public.bc_bookings, public.bc_business_rules, public.bc_audit_log
-  from authenticated;
-
-revoke insert, update on public.bc_audit_log from authenticated;
-revoke insert on public.bc_business_rules from authenticated;
+  to service_role;
 
 -- ============================================================================
 -- Retention: anonymize old bookings (port of anonymize_old_bookings.py, §4.4)
