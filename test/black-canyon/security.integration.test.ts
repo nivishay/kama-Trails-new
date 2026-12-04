@@ -166,13 +166,11 @@ describe("no deletes (design §4.3)", () => {
   it("keeps reservations referenced by payments (restrict, not cascade)", async () => {
     const day = await createTourDay();
     const reservation = await createReservation(day.id);
-    await admin
-      .from("bc_authority_payments")
-      .insert({
-        reservation_id: reservation.id,
-        amount: 100,
-        paid_on: "2030-01-01",
-      });
+    await admin.from("bc_authority_payments").insert({
+      reservation_id: reservation.id,
+      amount: 100,
+      paid_on: "2030-01-01",
+    });
 
     const { error } = await admin
       .from("bc_authority_reservations")

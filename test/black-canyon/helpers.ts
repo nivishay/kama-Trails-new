@@ -27,7 +27,8 @@ export interface Booking {
   tour_id: string;
 }
 
-function randomIsoDate(yearFrom: number, yearTo: number): string {
+/** A random calendar date within [yearFrom, yearTo]; far-future years keep rows out of retention. */
+export function randomIsoDate(yearFrom: number, yearTo: number): string {
   const year = randomInt(yearFrom, yearTo + 1);
   const month = randomInt(1, 13);
   const day = randomInt(1, MAX_DAY_OF_MONTH + 1);

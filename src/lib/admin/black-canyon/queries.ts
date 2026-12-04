@@ -1,0 +1,163 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { describeAuditRow, type ChangeLogEntry } from "./change-log";
+import { unwrapQuery } from "./rpc";
+import { COMMITTED_SEAT_STATUSES } from "./types";
+import type { DebtReservation } from "./debts";
+import type {
+  AuditLogRow,
+  BookingRow,
+  BusinessRulesRow,
+  ReservationWithChildren,
+  TourDayData,
+} from "./types";
+
+// Reads for the Black Canyon screens. The Supabase client is injected (a signed-in admin client in
+// the app); RLS lets only admins read. Each function returns the plain shapes the pure logic takes.
+
+const CHANGE_COLUMNS =
+  "id, reservation_id, kind, seats_delta, status, requested_at, decided_at, reference";
+const PAYMENT_COLUMNS =
+  "id, reservation_id, kind, amount, paid_on, method, reference, note";
+const RESERVATION_COLUMNS =
+  "id, tour_day_id, kind, status, seats_requested, seats_approved, reference, amount_due, created_at";
+const BOOKING_COLUMNS =
+  "id, tour_id, contact_name, phone, participants, original_participants, seat_status, " +
+  "payment_status, price_total, amount_paid, source, notes, attended_count, absence_reason_id, " +
+  "absence_note";
+
+const RESERVATION_WITH_CHILDREN = `${RESERVATION_COLUMNS}, changes:bc_authority_changes(${CHANGE_COLUMNS}), payments:bc_authority_payments(${PAYMENT_COLUMNS})`;
+const TOUR_DAY_SELECT = `id, date, reservations:bc_authority_reservations(${RESERVATION_WITH_CHILDREN}), tours:bc_tours(id, bookings:bc_bookings(${BOOKING_COLUMNS}))`;
+const BUSINESS_RULES_COLUMNS =
+  "cancellation_days_before, cancellation_cutoff_time, deadline_warning_days, " +
+  "default_price_per_seat, customer_price_per_person, booking_retention_months";
+
+const DEFAULT_RECENT_CHANGES = 6;
+// Audit rows can include entries the day page does not narrate, so over-fetch before filtering.
+const AUDIT_OVERFETCH_FACTOR = 3;
+
+export interface AbsenceReason {
+  id: string;
+  name: string;
+  sort_order: number;
+}
+
+/** Tour days in [from, to] (inclusive, "YYYY-MM-DD"), oldest first, with everything summaries need. */
+export async function fetchTourDays(
+  client: SupabaseClient,
+  range: { from: string; to: string },
+): Promise<TourDayData[]> {
+  const result = await client
+    .from("bc_tour_days")
+    .select(TOUR_DAY_SELECT)
+    .gte("date", range.from)
+    .lte("date", range.to)
+    .order("date");
+  return unwrapQuery(
+    result,
+    "Failed to load tour days",
+  ) as unknown as TourDayData[];
+}
+
+/** One tour day by date, or null when no tour runs that day. */
+export async function fetchTourDay(
+  client: SupabaseClient,
+  date: string,
+): Promise<TourDayData | null> {
+  const result = await client
+    .from("bc_tour_days")
+    .select(TOUR_DAY_SELECT)
+    .eq("date", date)
+    .maybeSingle();
+  return unwrapQuery(
+    result,
+    "Failed to load tour day",
+  ) as unknown as TourDayData | null;
+}
+
+export async function fetchBusinessRules(
+  client: SupabaseClient,
+): Promise<BusinessRulesRow> {
+  const result = await client
+    .from("bc_business_rules")
+    .select(BUSINESS_RULES_COLUMNS)
+    .eq("id", 1)
+    .single();
+  return unwrapQuery(
+    result,
+    "Failed to load business rules",
+  ) as unknown as BusinessRulesRow;
+}
+
+export async function fetchAbsenceReasons(
+  client: SupabaseClient,
+): Promise<AbsenceReason[]> {
+  const result = await client
+    .from("bc_absence_reasons")
+    .select("id, name, sort_order")
+    .order("sort_order")
+    .order("name");
+  return unwrapQuery(result, "Failed to load absence reasons") ?? [];
+}
+
+/** Every active (held or confirmed) booking on any day — the input to the customer-debt card. */
+export async function fetchActiveBookings(
+  client: SupabaseClient,
+): Promise<BookingRow[]> {
+  const result = await client
+    .from("bc_bookings")
+    .select(BOOKING_COLUMNS)
+    .in("seat_status", [...COMMITTED_SEAT_STATUSES]);
+  return unwrapQuery(
+    result,
+    "Failed to load bookings",
+  ) as unknown as BookingRow[];
+}
+
+/** Every reservation with its payments and its tour date — the input to the authority debts. */
+export async function fetchDebtReservations(
+  client: SupabaseClient,
+): Promise<DebtReservation[]> {
+  const result = await client
+    .from("bc_authority_reservations")
+    .select(`${RESERVATION_WITH_CHILDREN}, day:bc_tour_days(date)`);
+  const rows = unwrapQuery(
+    result,
+    "Failed to load reservations",
+  ) as unknown as Array<ReservationWithChildren & { day: { date: string } }>;
+  return rows.map(({ day, ...reservation }) => ({
+    ...reservation,
+    tour_date: day.date,
+  }));
+}
+
+/** The latest narrated changes to a day's bookings and reservations, newest first. */
+export async function fetchRecentDayChanges(
+  client: SupabaseClient,
+  day: TourDayData,
+  limit: number = DEFAULT_RECENT_CHANGES,
+): Promise<ChangeLogEntry[]> {
+  const rowIds = [
+    ...day.reservations.map((reservation) => reservation.id),
+    ...day.tours.flatMap((tour) => tour.bookings.map((booking) => booking.id)),
+  ];
+  if (rowIds.length === 0) return [];
+
+  const result = await client
+    .from("bc_audit_log")
+    .select(
+      "id, table_name, row_id, op, old_row, new_row, changed_by_label, changed_at",
+    )
+    .in("row_id", rowIds)
+    .order("changed_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(limit * AUDIT_OVERFETCH_FACTOR);
+  const rows = unwrapQuery(
+    result,
+    "Failed to load change history",
+  ) as unknown as AuditLogRow[];
+
+  return rows
+    .map(describeAuditRow)
+    .filter((entry): entry is ChangeLogEntry => entry !== null)
+    .slice(0, limit);
+}

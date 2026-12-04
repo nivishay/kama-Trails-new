@@ -1,6 +1,6 @@
 # Black Canyon (הנקיק השחור): admin section
 
-> **Status:** Phases 0–2 done (recon, DB foundation, pure logic). No UI yet. This page grows into the ops guide in Phase 7.
+> **Status:** Phases 0–3 done (recon, DB foundation, pure logic, writes). No UI yet. This page grows into the ops guide in Phase 7.
 
 The full design and phased plan is in [`black-canyon-admin-design.md`](black-canyon-admin-design.md).
 It ports the separate, never-deployed Django "Tier 1" app into `/admin/black-canyon`, **additively**:
@@ -38,8 +38,8 @@ The plan's assumptions hold against `main`:
 | 0 | Recon | ✅ |
 | 1 | DB foundation (`bc_foundation` migration, RLS, audit, integration tests) | ✅ authored, **not applied to cloud** |
 | 2 | Pure logic + ported unit tests | ✅ |
-| 3 | RPCs + data layer | — |
-| 4 | Read-only UI | — |
+| 3 | RPCs + data layer | ✅ authored, **not applied to cloud** |
+| 4 | Read-only UI | ⏳ next |
 | 5 | Write UI | — |
 | 6 | Money & reservation detail | — |
 | 7 | Settings & privacy | — |
@@ -62,11 +62,9 @@ cloud** — see the checklist):
   contact details **and** the audit log copies.
 - Tests: `test/black-canyon/*.integration.test.ts` (constraints, RLS/no-delete, audit, anonymize).
 
-### Verification so far
-The migration applies cleanly and its constraints, RLS, no-delete rule, audit trigger and
-anonymization were smoke-checked in SQL on a scratch Postgres 16 with stubbed Supabase roles.
-The TypeScript integration tests type-check and lint clean but have **not been executed** (they need
-a local Supabase stack, which needs Docker); CI runs them.
+### Verification (phase 1)
+The migration applies from scratch (`supabase db reset`) and its integration tests pass against a
+local Supabase stack.
 
 ## Phase 2 — pure logic (`src/lib/admin/black-canyon/`)
 
@@ -91,3 +89,31 @@ rounds halves to even — at most 1% on a progress bar.
 | open_debt_with_payments_and_refunds, reservation_without_amount_is_not_zero_debt, cancelled_reservation_with_payment_listed_for_refund_check, customer_debt_counts_only_active_bookings | `debts.test.ts` |
 | phone_normalization, phone_display_and_search | `phones.test.ts` |
 | partial_cancel_reduces_committed_only, full_cancel_frees_committed_seats, customer_price_prefilled_from_business_rules | phase 3 (DB write paths, integration tests) |
+
+## Phase 3 — writes and data layer
+
+Migration `supabase/migrations/20261204130000_bc_operations.sql` (additive; **not applied to the
+cloud**). Every RPC is `security definer`, admin-gated, row-locking and returns the affected row;
+`anon` cannot call them, and the internal helpers (`bc_require_admin`, `bc_lock_*`, …) are not
+callable through the API at all.
+
+| RPC | Notes |
+|---|---|
+| `bc_get_or_create_tour_day` | creates the day **and** its default tour; locks the day row |
+| `bc_create_booking(jsonb)` | `original_participants` set once; price defaults from the rules; phone ≥ 9 digits |
+| `bc_update_booking` | only keys present change; `participants` is refused; `day` moves the booking |
+| `bc_partial_cancel` / `bc_full_cancel` | never touch INPA seats; full cancel is idempotent |
+| `bc_record_attendance` | everyone came ⇒ reason and note cleared |
+| `bc_add_reservation` | first of a day = `original`, later = `supplement` (race-safe); amount defaults from rules |
+| `bc_confirm_reservation` / `bc_cancel_by_authority` | the latter is idempotent and keeps customer bookings |
+| `bc_record_authority_payment` | amount > 0; direction is `kind` |
+| `bc_add_change` / `bc_decide_change` | sign must match the kind; deciding twice is a no-op, flipping is refused |
+
+TypeScript (`src/lib/admin/black-canyon/`): `operations.ts` (writes), `queries.ts` (reads that
+return the exact shapes the pure logic takes), `rpc.ts`, `errors.ts`. The Supabase client is
+**injected** into every function — a signed-in admin client in the app, never the service role.
+`userMessage(error)` shows an RPC's Hebrew validation message and hides anything else.
+
+Bugs the integration tests caught while writing this phase: `least()` ignores `NULL`, which would
+have turned an unrecorded attendance into a recorded one on partial cancel; and a missing explicit
+grant (phase 1) that only shows on newer Supabase stacks.

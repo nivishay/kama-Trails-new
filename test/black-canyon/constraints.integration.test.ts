@@ -112,13 +112,11 @@ describe("bc_authority_reservations constraints", () => {
   it("rejects a confirmed reservation without approved seats", async () => {
     const day = await createTourDay();
 
-    const { error } = await admin
-      .from("bc_authority_reservations")
-      .insert({
-        tour_day_id: day.id,
-        status: "confirmed",
-        seats_requested: 10,
-      });
+    const { error } = await admin.from("bc_authority_reservations").insert({
+      tour_day_id: day.id,
+      status: "confirmed",
+      seats_requested: 10,
+    });
 
     expect(error?.code).toBe(POSTGRES_CHECK_VIOLATION);
     expect(error?.message).toContain(
@@ -168,13 +166,11 @@ describe("bc_authority_payments constraints", () => {
     const day = await createTourDay();
     const reservation = await createReservation(day.id);
 
-    const { error } = await admin
-      .from("bc_authority_payments")
-      .insert({
-        reservation_id: reservation.id,
-        amount: 0,
-        paid_on: "2030-01-01",
-      });
+    const { error } = await admin.from("bc_authority_payments").insert({
+      reservation_id: reservation.id,
+      amount: 0,
+      paid_on: "2030-01-01",
+    });
 
     expect(error?.code).toBe(POSTGRES_CHECK_VIOLATION);
   });
@@ -192,9 +188,9 @@ describe("bc_business_rules", () => {
     expect(insertError?.code).toBe(POSTGRES_CHECK_VIOLATION);
   });
 
-  // Only fields no other test edits are asserted here: the audit/anonymize tests temporarily change
-  // deadline_warning_days / booking_retention_months on the same shared row.
-  it("is seeded with the unverified defaults and no prices", async () => {
+  // Only fields no other test edits are asserted here: other tests temporarily change the prices,
+  // deadline_warning_days and booking_retention_months on the same shared row.
+  it("is seeded with the unverified cancellation defaults", async () => {
     const { data } = await admin
       .from("bc_business_rules")
       .select("*")
@@ -204,8 +200,6 @@ describe("bc_business_rules", () => {
     expect(data).toMatchObject({
       cancellation_days_before: 7,
       cancellation_cutoff_time: null,
-      default_price_per_seat: null,
-      customer_price_per_person: null,
     });
   });
 });

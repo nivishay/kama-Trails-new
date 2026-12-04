@@ -391,13 +391,19 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
   cloud project._ Apply to Preview (`kama_trails_preview`) first, run `npm run test:integration`
   against it, then to prod (`kama_trails`), **before** merging code that depends on it. Additive
   (new `bc_*` tables/functions only). Phase 1 PR.
+- [ ] **Apply migration `20261204130000_bc_operations.sql`** (the write RPCs) right after the
+  foundation migration — same order: Preview first, then prod, before merging code that calls it.
+  Phase 3 PR. Authored only; not applied to any cloud project.
+- [ ] **Stricter-than-Django RPC rules to confirm with Stav:** `bc_add_reservation` needs seats ≥ 1;
+  `bc_add_change` requires reduce < 0 / increase > 0 (cancel ignores the delta) so a sign typo
+  cannot raise the approved seats; `bc_cancel_by_authority` and `bc_decide_change` are idempotent.
 - [ ] **Retention is not scheduled.** `bc_anonymize_old_bookings()` exists but nothing calls it and
   `bc_business_rules.booking_retention_months` is NULL (= never anonymize). Decide the retention
   period (design §12 Q3); if wanted, enable `pg_cron` and schedule it. Do not enable silently.
-- [ ] **Integration tests not run locally in phase 1** (no Docker in the authoring session). The
-  migration was applied and smoke-checked on a scratch Postgres 16 with stubbed Supabase roles;
-  `test/black-canyon/*.integration.test.ts` first runs in CI ("DB integration tests" job — no
-  workflow change needed). Confirm that job is green before merging.
+- [ ] **Confirm CI is green for `test/black-canyon/*.integration.test.ts`** ("DB integration
+  tests" job — no workflow change needed). They pass locally against a fresh `supabase db reset`
+  (180 tests). _Heads-up: on newer Supabase stacks new public tables get no automatic grants, so
+  every `bc_*` migration states its grants explicitly; keep doing that._
 - [ ] Business rules are unverified (cancellation days/cutoff, holidays, prices) — confirm with
   Stav before relying on the deadline flags (design §12 Q4).
 
