@@ -1,0 +1,119 @@
+import { test, expect } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
+
+// Black Canyon admin smoke: guards the security contract (anonymous + non-admin are refused) and
+// the core write flow (new day with a reservation, a booking, a payment, a CSV export). Users are
+// provisioned through the service-role Admin API, so this needs the same env the app already has.
+const SUPABASE_URL = process.env.SUPABASE_URL ?? "";
+const SERVICE_KEY = process.env.SUPABASE_SECRET_KEY ?? "";
+const PASSWORD = "e2e-Passw0rd!-" + randomUUID().slice(0, 6);
+const BLACK_CANYON = "/admin/black-canyon";
+
+const service = createClient(SUPABASE_URL, SERVICE_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+
+async function createUser(role: "admin" | "customer"): Promise<string> {
+  const email = `e2e-${role}-${randomUUID().slice(0, 8)}@example.com`;
+  const { data, error } = await service.auth.admin.createUser({
+    email,
+    password: PASSWORD,
+    email_confirm: true,
+  });
+  if (error || !data.user) throw new Error(`createUser failed: ${error?.message}`);
+  if (role === "admin") {
+    const { error: roleError } = await service
+      .from("profiles")
+      .update({ role: "admin" })
+      .eq("id", data.user.id);
+    if (roleError) throw new Error(`promote failed: ${roleError.message}`);
+  }
+  return email;
+}
+
+/** A date far enough ahead (and random) that parallel/repeated runs never collide. */
+function farFutureDate(): string {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + 400 + Math.floor(Math.random() * 3000));
+  return date.toISOString().slice(0, 10);
+}
+
+async function signIn(page: import("@playwright/test").Page, email: string) {
+  await page.goto("/admin/login");
+  await page.locator("#email").fill(email);
+  await page.locator("#password").fill(PASSWORD);
+  await page.locator("button[type=submit]").click();
+}
+
+test.describe("Black Canyon admin", () => {
+  test("anonymous visitors are sent to login, not served the section or the export", async ({
+    request,
+  }) => {
+    const section = await request.get(BLACK_CANYON, { maxRedirects: 0 });
+    expect(section.status()).toBeGreaterThanOrEqual(300);
+    expect(section.status()).toBeLessThan(400);
+
+    const csv = await request.get(`${BLACK_CANYON}/export/bookings`, { maxRedirects: 0 });
+    expect(csv.status()).toBeGreaterThanOrEqual(300);
+    expect(csv.status()).toBeLessThan(400);
+    expect(csv.headers()["content-type"] ?? "").not.toContain("text/csv");
+  });
+
+  test("a signed-in non-admin is never served the CSV export", async ({
+    page,
+  }) => {
+    const email = await createUser("customer");
+    await signIn(page, email);
+    // The admin login rejects non-admins, so hit the endpoints with whatever session exists.
+    const csv = await page.request.get(`${BLACK_CANYON}/export/bookings`, { maxRedirects: 0 });
+    expect(csv.headers()["content-type"] ?? "").not.toContain("text/csv");
+  });
+
+  test("an admin creates a day, books a customer, records a payment and exports CSV", async ({
+    page,
+  }) => {
+    const email = await createUser("admin");
+    await signIn(page, email);
+    await page.waitForURL("**/admin");
+
+    const day = farFutureDate();
+    const submit = () =>
+      page.locator("button[type=submit]").filter({ hasNotText: "יציאה" }).first().click();
+
+    // 1. A reservation with an amount due on a fresh day.
+    await page.goto(`${BLACK_CANYON}/day/${day}/reservations/new`, { waitUntil: "networkidle" });
+    await page.fill("input[name=seats]", "10");
+    await page.fill("input[name=amount_due]", "1000");
+    await page.fill("input[name=reference]", "NK-CI");
+    await submit();
+    await expect(page.getByText("התיאום נוסף")).toBeVisible();
+
+    // 2. A booking whose name is a spreadsheet formula (must be neutralized in the CSV).
+    await page.goto(`${BLACK_CANYON}/bookings/new?date=${day}`, { waitUntil: "networkidle" });
+    await page.fill("input[name=contact_name]", '=HYPERLINK("http://evil.example","x")');
+    await page.fill("input[name=phone]", "050-222-3344");
+    await submit();
+    await expect(page.getByText("ההזמנה נשמרה")).toBeVisible();
+
+    // 3. A payment against the reservation shows up with its notice.
+    await page.goto(`${BLACK_CANYON}/debts`, { waitUntil: "networkidle" });
+    const option = page.locator("select[name=reservation_id] option", { hasText: "NK-CI" }).first();
+    await page.selectOption("select[name=reservation_id]", await option.getAttribute("value"));
+    await page.fill("input[name=amount]", "400");
+    await submit();
+    await expect(page.getByText(/נרשם תשלום: ₪400/)).toBeVisible();
+
+    // 4. The CSV is safe to open in a spreadsheet and not cacheable.
+    const response = await page.request.get(
+      `${BLACK_CANYON}/export/bookings?q=${encodeURIComponent("HYPERLINK")}`,
+    );
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toBe("no-store");
+    expect(response.headers()["x-content-type-options"]).toBe("nosniff");
+    const body = await response.text();
+    expect(body.startsWith("﻿")).toBe(true);
+    expect(body).toContain("'=HYPERLINK");
+    expect(body).not.toMatch(/(^|,)"?=HYPERLINK/m);
+  });
+});

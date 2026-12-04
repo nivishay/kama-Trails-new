@@ -406,11 +406,10 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
   every `bc_*` migration states its grants explicitly; keep doing that._
 - [ ] Business rules are unverified (cancellation days/cutoff, holidays, prices) — confirm with
   Stav before relying on the deadline flags (design §12 Q4).
-- [ ] **No automated browser (e2e) test for the Black Canyon write flows yet.** Phase 5 was verified
-  with a throwaway Playwright script against a local DB, not committed or run in CI. Server actions
-  and pages have no automated coverage beyond the pure parsing (unit) and the RPCs/queries
-  (integration). Add a Playwright spec to the existing ladder in `.github/workflows/ci.yml` if
-  these flows should block merges. Phase 5 PR.
+- [x] **Black Canyon browser smoke is in CI** (`e2e/black-canyon.spec.ts`, run by the existing
+  "Flow (e2e) smoke" job): anonymous / non-admin refusal plus create reservation → booking →
+  payment → safe CSV. It does not cover settings, reservation detail edit/changes, attendance or
+  cancel flows; extend it if those should block merges.
 - [ ] **Booking cancel does not adjust price / paid / payment status** (same as Django; design §12).
   Confirm with Stav whether a refund-pending status should be set automatically. Phase 5.
 - [ ] **Notice banner text comes from the URL** (`?notice=…`, capped at 200 chars, rendered as plain

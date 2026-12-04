@@ -176,7 +176,7 @@ Ops notes:
 - Apply migrations in order in the Supabase SQL Editor (Preview first, then prod): `…120000_bc_foundation`, `…130000_bc_operations`, `…140000_bc_settings_and_detail`.
   Code that selects `is_active` errors until the third one is applied.
 - The CSV contains personal data (names, phones); exports are not audit-logged.
-- Tested: unit tests for csv / form parsing / admin guard / filters, 206 DB integration tests (RLS, non-admin refusal, audit), and a scripted browser run
+- Tested: browser smoke in CI (`e2e/black-canyon.spec.ts`), unit tests for csv / form parsing / admin guard / filters, 206 DB integration tests (RLS, non-admin refusal, audit), and a scripted browser run
   (CSV neutralization, payments, detail edit + change approval, settings, anonymous 307, non-admin 403).
 
 ### Parity checklist (design §10.2)
