@@ -385,6 +385,17 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
   cancelled-but-unrefunded (loud error → manual Cardcom refund), a deliberate trade vs. the previous
   silent double-refund._
 
+## 🚨 Security: self-promotion to admin (fix authored, must be applied)
+
+- [ ] **Apply `20261204150000_profiles_role_lockdown.sql` to Preview AND prod now** — not tied to
+  any feature. Before it, any user who signs up could `PATCH /rest/v1/profiles` with
+  `{"role":"admin"}` using the public anon key and their own token, and become admin (all admin
+  RLS and RPCs, customer PII, refunds). Verified exploitable locally. The fix revokes client
+  writes to `role` and adds a trigger that refuses role changes by non-admins. Regression test:
+  `test/reservation/profiles-role.integration.test.ts`. After applying, check in prod that no
+  unexpected `profiles.role = 'admin'` rows exist (`select id, created_at from profiles where
+  role = 'admin'`) and demote any you don't recognise.
+
 ## Black Canyon admin section (`bc_*`, design: `docs/black-canyon-admin-design.md`)
 
 - [ ] **Apply migration `20261204120000_bc_foundation.sql`** — _authored only; NOT applied to any
