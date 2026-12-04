@@ -11,6 +11,17 @@ export const admin: SupabaseClient = createClient(SUPABASE_URL, SERVICE_ROLE_KEY
   auth: { persistSession: false },
 });
 
+// Relative to today so the suite doesn't rot: a fixed date eventually falls
+// inside the registration-closed window and every booking test fails.
+const FUTURE_DEPARTURE_OFFSET_DAYS = 90;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+export function futureDepartureDate(): string {
+  return new Date(Date.now() + FUTURE_DEPARTURE_OFFSET_DAYS * MS_PER_DAY)
+    .toISOString()
+    .slice(0, 10);
+}
+
 export interface Trail {
   id: string;
   name: string;
@@ -55,7 +66,7 @@ export async function createDeparture({
     .from('departures')
     .insert({
       trail_id: trail.id,
-      date: '2026-12-01',
+      date: futureDepartureDate(),
       departure_time: randomUUID().slice(0, 8), // keep the unique-slot constraint happy across tests
       price,
       max_capacity: maxCapacity,
@@ -206,7 +217,7 @@ export async function createPrivateDeparture(price = 250): Promise<{
     .from('departures')
     .insert({
       trail_id: trail.id,
-      date: '2026-12-20',
+      date: futureDepartureDate(),
       departure_time: randomUUID().slice(0, 8),
       price,
       max_capacity: 10,
