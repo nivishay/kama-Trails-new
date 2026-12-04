@@ -3,6 +3,7 @@ import {
   computeCancellationCharge,
   customerFeePercent,
   daysUntilDeparture,
+  isSameDayPartialRefundBlocked,
 } from "./cancellation";
 
 // Fixed "now": 2026-09-01 local. Departure dates below are offsets from this day.
@@ -105,6 +106,51 @@ describe("computeCancellationCharge — departure_cancelled (#58)", () => {
     expect(charge.totalFee).toBe(0);
     expect(charge.refundAmount).toBe(360);
     expect(charge.fullForfeit).toBe(false);
+  });
+});
+
+describe("isSameDayPartialRefundBlocked", () => {
+  // now = 2026-11-14 14:00 Israel (UTC+2 in winter).
+  const NOW_ISO = new Date("2026-11-14T12:00:00Z");
+  const partial = { refundAmount: 90, totalFee: 10 };
+
+  it("blocks a partial refund on a charge made the same Israel day", () => {
+    expect(
+      isSameDayPartialRefundBlocked(partial, "2026-11-14T08:00:00Z", NOW_ISO),
+    ).toBe(true);
+  });
+
+  it("treats a UTC-yesterday-late charge that is Israel-today as same-day", () => {
+    // 2026-11-13T23:00Z → 2026-11-14 01:00 Israel → same calendar day as now.
+    expect(
+      isSameDayPartialRefundBlocked(partial, "2026-11-13T23:00:00Z", NOW_ISO),
+    ).toBe(true);
+  });
+
+  it("allows a partial refund once the charge is from a previous Israel day", () => {
+    expect(
+      isSameDayPartialRefundBlocked(partial, "2026-11-13T09:00:00Z", NOW_ISO),
+    ).toBe(false);
+  });
+
+  it("never blocks a full refund (it voids same-day)", () => {
+    expect(
+      isSameDayPartialRefundBlocked(
+        { refundAmount: 100, totalFee: 0 },
+        "2026-11-14T08:00:00Z",
+        NOW_ISO,
+      ),
+    ).toBe(false);
+  });
+
+  it("never blocks when there is nothing to refund", () => {
+    expect(
+      isSameDayPartialRefundBlocked(
+        { refundAmount: 0, totalFee: 0 },
+        "2026-11-14T08:00:00Z",
+        NOW_ISO,
+      ),
+    ).toBe(false);
   });
 });
 

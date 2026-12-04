@@ -2,9 +2,62 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getPaymentProvider } from "@/lib/payments";
 import {
   computeCancellationCharge,
+  isSameDayPartialRefundBlocked,
   type CancellationReason,
 } from "./cancellation";
 import { getBookingsForDeparture } from "./bookings";
+
+/**
+ * Guard (don't cancel if we can't refund): a PARTIAL refund on an un-settled same-day charge can't
+ * be processed now, so throw BEFORE the booking is cancelled — it stays active and the admin retries
+ * tomorrow once the charge settles. Full refunds are never blocked (they void same-day). No-op for
+ * un-paid bookings or settled charges.
+ */
+async function assertRefundableNow(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  bookingId: string,
+  reason: CancellationReason,
+): Promise<void> {
+  const { data: payRow } = await supabase
+    .from("payments")
+    .select("amount, created_at")
+    .eq("booking_id", bookingId)
+    .eq("kind", "deposit")
+    .eq("status", "succeeded")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const pay = payRow as { amount: number; created_at: string } | null;
+  if (!pay) return; // nothing paid → nothing to refund
+
+  const { data: bkRow } = await supabase
+    .from("bookings")
+    .select("participants_count, departure_id")
+    .eq("id", bookingId)
+    .maybeSingle();
+  const bk = bkRow as { participants_count: number; departure_id: string } | null;
+  if (!bk) return;
+
+  const { data: depRow } = await supabase
+    .from("departures")
+    .select("date")
+    .eq("id", bk.departure_id)
+    .maybeSingle();
+  const dep = depRow as { date: string } | null;
+  if (!dep?.date) return;
+
+  const charge = computeCancellationCharge({
+    departureDate: dep.date,
+    participants: bk.participants_count,
+    amountPaid: Number(pay.amount),
+    reason,
+  });
+  if (isSameDayPartialRefundBlocked(charge, pay.created_at)) {
+    throw new Error(
+      "לא ניתן להחזיר תשלום חלקי מעסקה שבוצעה היום — העסקה טרם נסלקה. יש לנסות את הביטול שוב מחר (לאחר הסליקה) או לבצע החזר ידני בקארדקום. ההזמנה לא בוטלה.",
+    );
+  }
+}
 
 // Server-side orchestration for admin cancel + refund (DECISIONS #13/#15/#53/#58).
 //
@@ -34,6 +87,10 @@ export async function cancelBookingWithRefund(
   reason: CancellationReason,
 ): Promise<CancelBookingResult> {
   const supabase = await createSupabaseServerClient();
+
+  // Don't cancel if the refund can't go through now (same-day partial charge) — throws, leaving the
+  // booking untouched, so the admin retries tomorrow once it settles.
+  await assertRefundableNow(supabase, bookingId, reason);
 
   // Phase 1 — atomically claim the cancellation. Only one concurrent caller gets did_cancel=true.
   const { data, error } = await supabase.rpc("admin_begin_cancellation", {
