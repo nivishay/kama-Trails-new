@@ -2,6 +2,8 @@ import type { Route } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { BLACK_CANYON_ROOT, newReservationPath } from "../../../paths";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   StatusPill,
@@ -88,6 +90,7 @@ function GridCell({
       ) : null}
     </>
   );
+  const canAddReservation = !summary && date >= today;
   return summary ? (
     <Link
       href={dayHref(date)}
@@ -96,7 +99,17 @@ function GridCell({
       {body}
     </Link>
   ) : (
-    <div className={classes}>{body}</div>
+    <div className={classes}>
+      {body}
+      {canAddReservation ? (
+        <Link
+          href={newReservationPath(date) as Route}
+          className="mt-auto text-xs font-medium text-primary hover:underline"
+        >
+          + תיאום
+        </Link>
+      ) : null}
+    </div>
   );
 }
 
@@ -230,7 +243,12 @@ export default async function CalendarMonthPage({
             היום
           </Link>
         </div>
-        <div className="flex gap-1.5 text-sm">
+        <div className="flex flex-wrap items-center gap-1.5 text-sm">
+          <Button asChild size="sm">
+            <Link href={`${BLACK_CANYON_ROOT}/day/new` as Route}>
+              תיאום חדש ברשות +
+            </Link>
+          </Button>
           <Link
             href={monthHref(target)}
             className={cn(

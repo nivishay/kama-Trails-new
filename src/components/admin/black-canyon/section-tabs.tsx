@@ -19,7 +19,7 @@ const SECTION = "/admin/black-canyon";
 const TABS: Tab[] = [
   { href: SECTION as Route, label: "מבט כללי", exact: true },
   { href: `${SECTION}/calendar` as Route, label: "לוח שנה" },
-  { href: `${SECTION}/bookings` as Route, label: "הזמנות", comingSoon: true },
+  { href: `${SECTION}/bookings` as Route, label: "הזמנות" },
   { href: `${SECTION}/debts` as Route, label: "חובות", comingSoon: true },
   { href: `${SECTION}/settings` as Route, label: "הגדרות", comingSoon: true },
 ];

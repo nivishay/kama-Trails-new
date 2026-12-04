@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describeAuditRow, type ChangeLogEntry } from "./change-log";
 import { unwrapQuery } from "./rpc";
+import { phoneSearchDigits } from "./phones";
 import { COMMITTED_SEAT_STATUSES } from "./types";
 import type { DebtReservation } from "./debts";
 import type {
@@ -8,6 +9,7 @@ import type {
   BookingRow,
   BusinessRulesRow,
   ReservationWithChildren,
+  SeatStatus,
   TourDayData,
 } from "./types";
 
@@ -160,4 +162,108 @@ export async function fetchRecentDayChanges(
     .map(describeAuditRow)
     .filter((entry): entry is ChangeLogEntry => entry !== null)
     .slice(0, limit);
+}
+
+// --- Bookings list / single booking / single reservation -------------------------------------
+
+const BOOKING_WITH_DATE = `${BOOKING_COLUMNS}, tour:bc_tours!inner(day:bc_tour_days!inner(date))`;
+const MIN_PHONE_SEARCH_DIGITS = 3;
+// Characters with meaning inside a PostgREST filter value; stripped from free-text search.
+const POSTGREST_RESERVED_CHARS = /[,()*%\\"':.]/g;
+
+export interface BookingWithDate extends BookingRow {
+  /** "YYYY-MM-DD" of the tour day the booking belongs to. */
+  tour_date: string;
+}
+
+export interface BookingFilters {
+  /** Free text: matches the contact name, or the phone once it has 3+ digits. */
+  search?: string;
+  seatStatus?: SeatStatus;
+  /** Only bookings on or after this "YYYY-MM-DD". */
+  fromDate?: string;
+}
+
+type BookingWithTourJoin = BookingRow & {
+  tour: { day: { date: string } };
+};
+
+function flattenTourDate(row: BookingWithTourJoin): BookingWithDate {
+  const { tour, ...booking } = row;
+  return { ...booking, tour_date: tour.day.date };
+}
+
+function searchClause(search: string): string | null {
+  const name = search.replace(POSTGREST_RESERVED_CHARS, " ").trim();
+  const digits = phoneSearchDigits(search);
+  const clauses: string[] = [];
+  if (name) clauses.push(`contact_name.ilike.%${name}%`);
+  if (digits.length >= MIN_PHONE_SEARCH_DIGITS) {
+    clauses.push(`phone.ilike.%${digits}%`);
+  }
+  return clauses.length > 0 ? clauses.join(",") : null;
+}
+
+/** Bookings matching the filters, soonest tour first (sorted here: PostgREST can't order by a nested date). */
+export async function fetchBookings(
+  client: SupabaseClient,
+  filters: BookingFilters = {},
+): Promise<BookingWithDate[]> {
+  let query = client.from("bc_bookings").select(BOOKING_WITH_DATE);
+  if (filters.seatStatus) query = query.eq("seat_status", filters.seatStatus);
+  if (filters.fromDate) query = query.gte("tour.day.date", filters.fromDate);
+  const clause = filters.search ? searchClause(filters.search) : null;
+  if (clause) query = query.or(clause);
+
+  const result = await query;
+  const rows = unwrapQuery(
+    result,
+    "Failed to load bookings",
+  ) as unknown as BookingWithTourJoin[];
+  return rows.map(flattenTourDate).sort(byTourDateThenName);
+}
+
+function byTourDateThenName(a: BookingWithDate, b: BookingWithDate): number {
+  return (
+    a.tour_date.localeCompare(b.tour_date) ||
+    a.contact_name.localeCompare(b.contact_name, "he")
+  );
+}
+
+/** One booking with its tour date, or null if it does not exist. */
+export async function fetchBooking(
+  client: SupabaseClient,
+  bookingId: string,
+): Promise<BookingWithDate | null> {
+  const result = await client
+    .from("bc_bookings")
+    .select(BOOKING_WITH_DATE)
+    .eq("id", bookingId)
+    .maybeSingle();
+  const row = unwrapQuery(
+    result,
+    "Failed to load booking",
+  ) as unknown as BookingWithTourJoin | null;
+  return row ? flattenTourDate(row) : null;
+}
+
+export interface ReservationWithDate extends ReservationWithChildren {
+  tour_date: string;
+}
+
+/** One reservation with its changes, payments and tour date, or null if it does not exist. */
+export async function fetchReservation(
+  client: SupabaseClient,
+  reservationId: string,
+): Promise<ReservationWithDate | null> {
+  const result = await client
+    .from("bc_authority_reservations")
+    .select(`${RESERVATION_WITH_CHILDREN}, day:bc_tour_days(date)`)
+    .eq("id", reservationId)
+    .maybeSingle();
+  const row = unwrapQuery(result, "Failed to load reservation") as unknown as
+    (ReservationWithChildren & { day: { date: string } }) | null;
+  if (!row) return null;
+  const { day, ...reservation } = row;
+  return { ...reservation, tour_date: day.date };
 }

@@ -2,8 +2,21 @@ import type { Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { AttendanceForm } from "@/components/admin/black-canyon/attendance-form";
+import { NoticeBanner } from "@/components/admin/black-canyon/notice-banner";
 import { StatusPill } from "@/components/admin/black-canyon/status-pill";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { recordAttendanceAction } from "../../actions";
+import {
+  authorityCancelPath,
+  cancelBookingPath,
+  confirmReservationPath,
+  editBookingPath,
+  newBookingPath,
+  newReservationPath,
+  readNotice,
+} from "../../paths";
 import { statusLabel, summarizeDay } from "@/lib/admin/black-canyon/attention";
 import { dayBookings } from "@/lib/admin/black-canyon/capacity";
 import {
@@ -42,8 +55,8 @@ import {
   type StatusLabel,
 } from "@/lib/admin/black-canyon/types";
 
-// One tour day: INPA reservations, customer bookings, recent changes. Read-only in this phase —
-// the forms (attendance, confirm, cancel, add) arrive with the write UI.
+// One tour day: INPA reservations, customer bookings, recent changes, and the actions on them
+// (attendance, edit/cancel a booking, add/confirm/cancel a reservation).
 
 const RESERVATION_PILL: Record<ReservationStatus, StatusLabel> = {
   not_submitted: { text: RESERVATION_STATUS_LABEL.not_submitted, tone: "grey" },
@@ -88,16 +101,13 @@ function SummaryCard({
 function BookingRowView({
   booking,
   isPast,
-  reasonNames,
+  reasons,
 }: {
   booking: BookingRow;
   isPast: boolean;
-  reasonNames: Map<string, string>;
+  reasons: { id: string; name: string }[];
 }) {
   const cancelled = booking.seat_status === SEAT_STATUS.CANCELLED;
-  const reason = booking.absence_reason_id
-    ? reasonNames.get(booking.absence_reason_id)
-    : undefined;
   return (
     <tr
       className={cn(
@@ -120,28 +130,53 @@ function BookingRowView({
       <td className="px-3 py-3">
         {PAYMENT_STATUS_LABEL[booking.payment_status]}
       </td>
-      {isPast ? (
-        <td className="px-3 py-3">
-          {cancelled
-            ? "—"
-            : booking.attended_count === null
-              ? "לא נרשם"
-              : `הגיעו ${booking.attended_count} מתוך ${booking.participants}`}
-          {reason ? (
-            <div className="text-xs text-muted-foreground">{reason}</div>
-          ) : null}
-        </td>
-      ) : null}
+      <td className={cn("px-3 py-3", isPast && !cancelled && "min-w-64")}>
+        {cancelled ? (
+          "—"
+        ) : isPast ? (
+          <AttendanceForm
+            action={recordAttendanceAction.bind(
+              null,
+              booking.id,
+              booking.participants,
+            )}
+            participants={booking.participants}
+            attended={booking.attended_count}
+            reasonId={booking.absence_reason_id}
+            note={booking.absence_note}
+            reasons={reasons}
+          />
+        ) : (
+          <span className="whitespace-nowrap">
+            <Link
+              href={editBookingPath(booking.id) as Route}
+              className="text-primary hover:underline"
+            >
+              עריכה
+            </Link>
+            {" · "}
+            <Link
+              href={cancelBookingPath(booking.id) as Route}
+              className="text-red-700 hover:underline"
+            >
+              ביטול
+            </Link>
+          </span>
+        )}
+      </td>
     </tr>
   );
 }
 
 export default async function DayPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ date: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { date } = await params;
+  const notice = readNotice(await searchParams);
   try {
     parseIsoDate(date);
   } catch {
@@ -161,9 +196,6 @@ export default async function DayPage({
   const summary = summarizeDay(day, today, rules);
   const pill = statusLabel(summary, today);
   const bookings = dayBookings(day);
-  const reasonNames = new Map(
-    reasons.map((reason) => [reason.id, reason.name]),
-  );
   const cancelledReservations = day.reservations.filter(
     (reservation) =>
       reservation.status === RESERVATION_STATUS.CANCELLED_BY_AUTHORITY,
@@ -189,8 +221,24 @@ export default async function DayPage({
             הנקיק השחור · יום {hebrewWeekday(date)}
           </p>
         </div>
-        <StatusPill label={pill} />
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusPill label={pill} />
+          {!summary.isPast ? (
+            <>
+              <Button asChild size="sm">
+                <Link href={newBookingPath(date) as Route}>הזמנת לקוח +</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link href={newReservationPath(date) as Route}>
+                  תיאום נוסף ליום הזה +
+                </Link>
+              </Button>
+            </>
+          ) : null}
+        </div>
       </header>
+
+      <NoticeBanner message={notice} />
 
       {cancelledReservations.map((reservation) => (
         <div
@@ -254,9 +302,9 @@ export default async function DayPage({
                     סטטוס מקום
                   </th>
                   <th className="px-3 pb-2 text-start font-medium">תשלום</th>
-                  {summary.isPast ? (
-                    <th className="px-3 pb-2 text-start font-medium">נוכחות</th>
-                  ) : null}
+                  <th className="px-3 pb-2 text-start font-medium">
+                    {summary.isPast ? "נוכחות" : "פעולות"}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -272,7 +320,7 @@ export default async function DayPage({
                       key={booking.id}
                       booking={booking}
                       isPast={summary.isPast}
-                      reasonNames={reasonNames}
+                      reasons={reasons}
                     />
                   ))
                 )}
@@ -317,6 +365,34 @@ export default async function DayPage({
                         {line.changesNote ? ` ${line.changesNote}` : ""}
                         {line.amountDueText ? ` · ${line.amountDueText}` : ""}
                       </div>
+                      {!summary.isPast &&
+                      reservation.status !==
+                        RESERVATION_STATUS.CANCELLED_BY_AUTHORITY ? (
+                        <div className="mt-2 flex flex-wrap gap-3 text-sm">
+                          {reservation.status !==
+                          RESERVATION_STATUS.CONFIRMED ? (
+                            <Link
+                              href={
+                                confirmReservationPath(
+                                  date,
+                                  reservation.id,
+                                ) as Route
+                              }
+                              className="font-medium text-primary hover:underline"
+                            >
+                              רישום אישור
+                            </Link>
+                          ) : null}
+                          <Link
+                            href={
+                              authorityCancelPath(date, reservation.id) as Route
+                            }
+                            className="font-medium text-red-700 hover:underline"
+                          >
+                            רישום ביטול של הרשות
+                          </Link>
+                        </div>
+                      ) : null}
                     </li>
                   );
                 })}

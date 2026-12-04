@@ -22,6 +22,8 @@ import { israelTodayIso } from "@/lib/admin/black-canyon/iso-dates";
 import { ils } from "@/lib/admin/black-canyon/money";
 import type { Route } from "next";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { BLACK_CANYON_ROOT, newBookingPath } from "./paths";
 import type {
   AttentionItem,
   DaySummary,
@@ -80,7 +82,13 @@ function NextToursPanel({ tours }: { tours: DaySummary[] }) {
       <h2 className="font-bold text-ink">הטיולים הקרובים</h2>
       {tours.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">
-          אין טיולים ב־30 הימים הקרובים.
+          אין טיולים ב־30 הימים הקרובים.{" "}
+          <Link
+            href={`${BLACK_CANYON_ROOT}/day/new` as Route}
+            className="font-medium text-primary hover:underline"
+          >
+            הוספת תאריך
+          </Link>
         </p>
       ) : (
         <ul className="mt-3 space-y-4">
@@ -122,11 +130,16 @@ export default async function BlackCanyonHomePage() {
 
   return (
     <div className="space-y-6">
-      <header className="rounded-xl border border-border bg-background p-6">
-        <h1 className="text-2xl font-bold text-ink">{greetingNow()}.</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          כל הטיולים וההזמנות שלך, בתמונה אחת.
-        </p>
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-6">
+        <div>
+          <h1 className="text-2xl font-bold text-ink">{greetingNow()}.</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            כל הטיולים וההזמנות שלך, בתמונה אחת.
+          </p>
+        </div>
+        <Button asChild>
+          <Link href={newBookingPath() as Route}>הזמנה חדשה +</Link>
+        </Button>
       </header>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">

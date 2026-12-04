@@ -1,6 +1,6 @@
 # Black Canyon (הנקיק השחור): admin section
 
-> **Status:** Phases 0–4 done (recon, DB foundation, pure logic, writes, read-only UI). Write UI starts in Phase 5. This page grows into the ops guide in Phase 7.
+> **Status:** Phases 0–5 done (recon, DB foundation, pure logic, writes, read-only UI, write UI). Money & reservation detail is Phase 6. This page grows into the ops guide in Phase 7.
 
 The full design and phased plan is in [`black-canyon-admin-design.md`](black-canyon-admin-design.md).
 It ports the separate, never-deployed Django "Tier 1" app into `/admin/black-canyon`, **additively**:
@@ -40,7 +40,7 @@ The plan's assumptions hold against `main`:
 | 2 | Pure logic + ported unit tests | ✅ |
 | 3 | RPCs + data layer | ✅ authored, **not applied to cloud** |
 | 4 | Read-only UI | ✅ done |
-| 5 | Write UI | — |
+| 5 | Write UI (new day, reservations, bookings list/new/edit/cancel, attendance) | ✅ done |
 | 6 | Money & reservation detail | — |
 | 7 | Settings & privacy | — |
 
@@ -134,3 +134,16 @@ npm run dev   # sign in with a local user whose profiles.role = 'admin'
 
 Never run the demo seed against Preview or production.
 Also fixed: the admin shell put the mobile top bar beside the content (`layout.tsx`), which overflowed on phones.
+
+## Phase 5 — write UI
+
+Screens: `/day/new`, `/day/[date]/reservations/new`, `…/reservations/[id]/confirm`, `…/reservations/[id]/cancel`
+(confirmation page, no JS dialog), `/bookings` (search by name or phone ≥ 3 digits, status filter, upcoming), `/bookings/new`
+(live availability strip), `/bookings/[id]/edit`, `/bookings/[id]/cancel` (partial or full), and inline attendance on past days.
+
+How it is built: form fields → `form-parsing.ts` (pure, Hebrew errors, unit-tested) → server action (`black-canyon/actions.ts`)
+→ one RPC from `operations.ts` → redirect with a one-time notice banner. The database stays the authority; the parsing only
+saves a round trip. Not in this phase: CSV export, debts, reservation detail (Phase 6), settings (Phase 7).
+
+Tested: 37 form-parsing unit tests, 7 integration tests for the new reads, and a scripted browser run of the whole lifecycle
+against a local DB (create day → reservation → booking → edit → partial/full cancel → confirm → authority cancel → attendance).
