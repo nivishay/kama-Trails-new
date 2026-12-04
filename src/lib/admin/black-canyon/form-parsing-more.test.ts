@@ -8,7 +8,11 @@ import {
   parseBusinessRulesForm,
   parseReasonName,
 } from "./form-parsing-settings";
-import type { FormFields } from "./form-fields";
+import {
+  MAX_AMOUNT_SHEKELS,
+  amountField,
+  type FormFields,
+} from "./form-fields";
 import { moveReason, nextReasonOrder, selectableReasons } from "./settings";
 
 function fields(values: Record<string, string>): FormFields {
@@ -246,5 +250,22 @@ describe("nextReasonOrder / selectableReasons", () => {
       "b",
       "c",
     ]);
+  });
+});
+
+describe("amountField upper bound", () => {
+  it("rejects an amount above the maximum instead of failing in the database", () => {
+    expect(amountField(fields({ amount_due: "100000000" }), "amount_due")).toBe(
+      "invalid",
+    );
+  });
+
+  it("accepts the maximum itself", () => {
+    expect(
+      amountField(
+        fields({ amount_due: String(MAX_AMOUNT_SHEKELS) }),
+        "amount_due",
+      ),
+    ).toBe(MAX_AMOUNT_SHEKELS);
   });
 });

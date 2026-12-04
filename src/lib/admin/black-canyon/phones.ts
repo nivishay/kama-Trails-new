@@ -4,6 +4,7 @@
 // WhatsApp, while these bookings may be landlines.
 
 const ISRAEL_COUNTRY_CODE = "972";
+const INTERNATIONAL_PREFIX = "00";
 const LOCAL_LENGTHS_WITH_TRUNK_ZERO = [9, 10];
 const MOBILE_LOCAL_LENGTH = 10;
 const LANDLINE_LOCAL_LENGTH = 9;
@@ -15,12 +16,20 @@ function digitsOnly(value: string): string {
 }
 
 /**
- * "050-000-0101", "0500000101", "+972 50 000 0101" → "+972500000101".
+ * "050-000-0101", "0500000101", "+972 50 000 0101", "+972 050…", "00972 50…" → "+972500000101".
  * Numbers that don't look Israeli are kept as digits (with a leading "+" if one was given).
  */
 export function normalizeIlPhone(raw: string): string {
-  const digits = digitsOnly(raw ?? "");
-  if (digits.startsWith(ISRAEL_COUNTRY_CODE)) return `+${digits}`;
+  let digits = digitsOnly(raw ?? "");
+  // "00972…" is the dial-out form of "+972…".
+  const dialledOut = digits.startsWith(INTERNATIONAL_PREFIX);
+  if (dialledOut) digits = digits.slice(INTERNATIONAL_PREFIX.length);
+  if (digits.startsWith(ISRAEL_COUNTRY_CODE)) {
+    // "+972 050…" / "+972 (0)50…": drop the trunk zero, or the same number is stored twice.
+    const local = digits.slice(ISRAEL_COUNTRY_CODE.length).replace(/^0/, "");
+    return `+${ISRAEL_COUNTRY_CODE}${local}`;
+  }
+  if (dialledOut) return `+${digits}`;
   if (
     digits.startsWith("0") &&
     LOCAL_LENGTHS_WITH_TRUNK_ZERO.includes(digits.length)

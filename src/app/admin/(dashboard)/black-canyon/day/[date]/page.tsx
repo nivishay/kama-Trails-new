@@ -19,7 +19,7 @@ import {
   reservationPath,
 } from "../../paths";
 import { statusLabel, summarizeDay } from "@/lib/admin/black-canyon/attention";
-import { dayBookings } from "@/lib/admin/black-canyon/capacity";
+import { dayBookings, isCommitted } from "@/lib/admin/black-canyon/capacity";
 import {
   activeBookingsCount,
   deadlineLine,
@@ -35,6 +35,7 @@ import {
 } from "@/lib/admin/black-canyon/hebrew-dates";
 import {
   formatIsraelDayMonthTime,
+  israelDateOfInstant,
   israelTodayIso,
   parseIsoDate,
 } from "@/lib/admin/black-canyon/iso-dates";
@@ -119,6 +120,8 @@ function BookingRowView({
   reasons: AbsenceReason[];
 }) {
   const cancelled = booking.seat_status === SEAT_STATUS.CANCELLED;
+  // An inquiry never held a seat, so there is no attendance to record (matches pastDayCounts).
+  const tracksAttendance = isPast && isCommitted(booking);
   return (
     <tr
       className={cn(
@@ -141,10 +144,10 @@ function BookingRowView({
       <td className="px-3 py-3">
         {PAYMENT_STATUS_LABEL[booking.payment_status]}
       </td>
-      <td className={cn("px-3 py-3", isPast && !cancelled && "min-w-64")}>
-        {cancelled ? (
+      <td className={cn("px-3 py-3", tracksAttendance && "min-w-64")}>
+        {cancelled || (isPast && !tracksAttendance) ? (
           "—"
-        ) : isPast ? (
+        ) : tracksAttendance ? (
           <AttendanceForm
             action={recordAttendanceAction.bind(
               null,
@@ -260,7 +263,7 @@ export default async function DayPage({
           <b>הרשות ביטלה את תיאום {referenceLabel(reservation.reference)}</b> (
           {reservation.seats_approved ?? reservation.seats_requested} מקומות
           {reservation.cancelled_at
-            ? `, ${hebrewShortDate(reservation.cancelled_at.slice(0, 10))}`
+            ? `, ${hebrewShortDate(israelDateOfInstant(reservation.cancelled_at))}`
             : ""}
           ). {activeBookingsCount(day)} הזמנות לקוח בתאריך הזה דורשות בדיקה.
           עדכון הלקוחות נשאר פעולה ידנית שלך.

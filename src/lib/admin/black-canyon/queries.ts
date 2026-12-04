@@ -206,23 +206,41 @@ function searchClause(search: string): string | null {
   return clauses.length > 0 ? clauses.join(",") : null;
 }
 
+// PostgREST caps every response (max_rows, 1,000 by default), so a single request would silently
+// drop bookings once the business outgrows it. Page explicitly, ordered by id for stable pages.
+const BOOKINGS_PAGE_SIZE = 1000;
+
 /** Bookings matching the filters, soonest tour first (sorted here: PostgREST can't order by a nested date). */
 export async function fetchBookings(
   client: SupabaseClient,
   filters: BookingFilters = {},
+  pageSize = BOOKINGS_PAGE_SIZE,
 ): Promise<BookingWithDate[]> {
+  const rows: BookingWithTourJoin[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await fetchBookingsPage(client, filters, { offset, pageSize });
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return rows.map(flattenTourDate).sort(byTourDateThenName);
+}
+
+async function fetchBookingsPage(
+  client: SupabaseClient,
+  filters: BookingFilters,
+  { offset, pageSize }: { offset: number; pageSize: number },
+): Promise<BookingWithTourJoin[]> {
   let query = client.from("bc_bookings").select(BOOKING_WITH_DATE);
   if (filters.seatStatus) query = query.eq("seat_status", filters.seatStatus);
   if (filters.fromDate) query = query.gte("tour.day.date", filters.fromDate);
   const clause = filters.search ? searchClause(filters.search) : null;
   if (clause) query = query.or(clause);
 
-  const result = await query;
-  const rows = unwrapQuery(
+  const result = await query.order("id").range(offset, offset + pageSize - 1);
+  return unwrapQuery(
     result,
     "Failed to load bookings",
   ) as unknown as BookingWithTourJoin[];
-  return rows.map(flattenTourDate).sort(byTourDateThenName);
 }
 
 function byTourDateThenName(a: BookingWithDate, b: BookingWithDate): number {

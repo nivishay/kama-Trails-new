@@ -70,7 +70,7 @@ export default async function ReservationDetailPage({
     text: RESERVATION_STATUS_LABEL[reservation.status],
     tone: STATUS_TONE[reservation.status] ?? "grey",
   };
-  const canAddChange = reservation.status === RESERVATION_STATUS.CONFIRMED;
+  const changesAllowed = reservation.status === RESERVATION_STATUS.CONFIRMED;
   const seatsLocked =
     reservation.status === RESERVATION_STATUS.CONFIRMED ||
     reservation.status === RESERVATION_STATUS.CANCELLED_BY_AUTHORITY;
@@ -215,7 +215,7 @@ export default async function ReservationDetailPage({
                   {change.reference ? ` · ${change.reference}` : ""} ·{" "}
                   {CHANGE_STATUS_LABEL[change.status]}
                 </span>
-                {change.status === CHANGE_STATUS.REQUESTED ? (
+                {change.status === CHANGE_STATUS.REQUESTED && changesAllowed ? (
                   <span className="flex gap-2">
                     <form
                       action={decideChangeAction.bind(
@@ -248,7 +248,7 @@ export default async function ReservationDetailPage({
           </ul>
         )}
 
-        {canAddChange ? (
+        {changesAllowed ? (
           <ActionForm
             action={addChangeAction.bind(null, id)}
             submitLabel="רישום שינוי"

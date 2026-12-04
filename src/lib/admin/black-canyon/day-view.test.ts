@@ -148,6 +148,18 @@ describe("pastDayCounts", () => {
     expect(pastDayCounts(day)).toEqual({ planned: 12, arrived: 7, missing: 5 });
   });
 
+  it("ignores inquiries, which never held a seat", () => {
+    const day = makeDay({
+      offset: -3,
+      bookings: [
+        makeBooking(5, "inquiry"),
+        makeBooking(2, "held", { attended_count: 2 }),
+      ],
+    });
+
+    expect(pastDayCounts(day)).toEqual({ planned: 2, arrived: 2, missing: 0 });
+  });
+
   it("is all zeros for a day without bookings", () => {
     expect(pastDayCounts(makeDay({ offset: -3 }))).toEqual({
       planned: 0,

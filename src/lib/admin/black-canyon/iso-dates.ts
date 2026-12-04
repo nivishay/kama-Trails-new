@@ -34,6 +34,18 @@ export function daysBetween(fromIso: string, toIso: string): number {
   );
 }
 
+/**
+ * The Israel calendar date of a timestamptz from the DB ("2026-12-04T23:19:00+00:00" → "2026-12-05").
+ * Slicing the string would give the UTC date, a day early for anything after midnight in Israel.
+ */
+export function israelDateOfInstant(isoInstant: string): string {
+  const instant = new Date(isoInstant);
+  if (Number.isNaN(instant.getTime())) {
+    throw new Error(`Invalid timestamp: "${isoInstant}"`);
+  }
+  return israelTodayIso(instant);
+}
+
 /** Today's calendar date in Israel — never the server's local date. */
 export function israelTodayIso(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {

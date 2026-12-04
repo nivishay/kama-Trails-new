@@ -1,4 +1,4 @@
-import { dayBookings, approvedSeats } from "./capacity";
+import { dayBookings, approvedSeats, isCommitted } from "./capacity";
 import type { DaySummary } from "./attention";
 import { hebrewShortDate } from "./hebrew-dates";
 import { ils } from "./money";
@@ -112,9 +112,9 @@ export interface PastDayCounts {
 
 /** Past-day cards. "Active" = not cancelled; unrecorded attendance counts as nobody arrived. */
 export function pastDayCounts(day: TourDayData): PastDayCounts {
-  const active = dayBookings(day).filter(
-    (booking) => booking.seat_status !== SEAT_STATUS.CANCELLED,
-  );
+  // Committed (held/confirmed) only: an inquiry never reserved a seat, so it was never expected
+  // to arrive — the same rule as the attendance_missing flag.
+  const active = dayBookings(day).filter(isCommitted);
   const planned = active.reduce(
     (total, booking) => total + booking.participants,
     0,

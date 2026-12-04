@@ -33,6 +33,20 @@ describe("normalizeIlPhone", () => {
   });
 });
 
+describe("normalizeIlPhone (alternate international forms)", () => {
+  it("drops a trunk zero written after the country code", () => {
+    expect(normalizeIlPhone("+972 050-000-0101")).toBe("+972500000101");
+  });
+
+  it("treats a 00 dial-out prefix like +", () => {
+    expect(normalizeIlPhone("00972501234567")).toBe("+972501234567");
+  });
+
+  it("keeps a 00-prefixed foreign number as international", () => {
+    expect(normalizeIlPhone("0044 20 7946 0958")).toBe("+442079460958");
+  });
+});
+
 describe("displayIlPhone", () => {
   it("formats a mobile number", () => {
     expect(displayIlPhone("+972500000101")).toBe("050-000-0101");

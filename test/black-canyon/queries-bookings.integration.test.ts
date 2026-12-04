@@ -118,6 +118,27 @@ describe("fetchBookings", () => {
   });
 });
 
+describe("fetchBookings paging", () => {
+  // Regression: one request is capped by PostgREST max_rows, silently dropping bookings.
+  it("returns every matching booking across several pages", async () => {
+    const name = uniqueName();
+    const day = randomIsoDate(6600, 6700);
+    for (let index = 0; index < 3; index += 1) {
+      await createBooking(client, {
+        day,
+        contactName: name,
+        phone: "+972501112277",
+        participants: 1,
+      });
+    }
+
+    const found = await fetchBookings(client, { search: name }, 2);
+
+    expect(found).toHaveLength(3);
+    expect(new Set(found.map((row) => row.id)).size).toBe(3);
+  });
+});
+
 describe("fetchBooking", () => {
   it("returns the booking with its date, or null for an unknown id", async () => {
     const date = randomIsoDate(6400, 6500);

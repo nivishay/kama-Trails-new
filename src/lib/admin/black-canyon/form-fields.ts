@@ -26,6 +26,11 @@ export function wholeNumber(fields: FormFields, name: string): number | null {
 }
 
 /** A non-negative amount (ILS) with up to two decimals. */
+// Far above any real Black Canyon amount, and below the DB's numeric(10,2) limit, so an extra
+// zero gets a clear form error instead of a generic database failure.
+export const MAX_AMOUNT_SHEKELS = 1_000_000;
+
+/** A shekel amount with up to 2 decimals, 0..MAX_AMOUNT_SHEKELS; "blank" when empty. */
 export function amountField(
   fields: FormFields,
   name: string,
@@ -33,7 +38,8 @@ export function amountField(
   const raw = text(fields, name);
   if (raw === "") return "blank";
   if (!/^\d+(\.\d{1,2})?$/.test(raw)) return "invalid";
-  return Number(raw);
+  const amount = Number(raw);
+  return amount > MAX_AMOUNT_SHEKELS ? "invalid" : amount;
 }
 
 export function oneOf<Value extends string>(

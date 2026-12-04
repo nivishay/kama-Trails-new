@@ -430,6 +430,9 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
   `bc_update_reservation`) to Preview, then prod, **before** merging code that uses it: the day page,
   attendance and CSV export select `is_active` and error without it. Authored only; applied to a
   local DB. Phases 6–7.
+- [ ] **Apply migration `20261204160000_bc_status_guards.sql`** after the Phase 6–7 one (Preview,
+  then prod): confirm only from not-submitted/submitted/rejected; changes only on a confirmed
+  reservation. Review fix.
 - [ ] **CSV export contains PII and is not audit-logged.** Admin-only (403 otherwise). Decide if
   exports need an audit row. `black-canyon/export/bookings/route.ts`. Phase 6.
 - [ ] **Anonymization execution is not exposed in the UI** (dry run only) and not scheduled; see the

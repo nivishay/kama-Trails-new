@@ -449,3 +449,50 @@ async function dayDate(tourDayId: string): Promise<string | undefined> {
     .single();
   return data?.date;
 }
+
+describe("status guards (review regression)", () => {
+  it("refuses re-confirming a confirmed reservation, so approved seats cannot be overwritten", async () => {
+    const reservation = await addReservation(client, randomIsoDate(7001, 7100), { seats: 20 });
+
+    await expect(confirmReservation(client, reservation.id, 25)).rejects.toThrow(
+      "התיאום כבר אושר",
+    );
+  });
+
+  it("refuses confirming an authority-cancelled reservation", async () => {
+    const reservation = await addReservation(client, randomIsoDate(7101, 7200), {
+      seats: 10,
+      status: "submitted",
+    });
+    await cancelByAuthority(client, reservation.id);
+
+    await expect(confirmReservation(client, reservation.id, 10)).rejects.toThrow(
+      "בוטל על ידי הרשות",
+    );
+  });
+
+  it("refuses a change on a reservation that is not confirmed", async () => {
+    const reservation = await addReservation(client, randomIsoDate(7201, 7300), {
+      seats: 10,
+      status: "submitted",
+    });
+
+    await expect(
+      addChange(client, { reservationId: reservation.id, kind: "reduce", seatsDelta: -2 }),
+    ).rejects.toThrow("רק לתיאום שאושר");
+  });
+
+  it("refuses deciding a requested change after the authority cancelled", async () => {
+    const reservation = await addReservation(client, randomIsoDate(7301, 7400), { seats: 10 });
+    const change = await addChange(client, {
+      reservationId: reservation.id,
+      kind: "increase",
+      seatsDelta: 3,
+    });
+    await cancelByAuthority(client, reservation.id);
+
+    await expect(decideChange(client, change.id, "approved")).rejects.toThrow(
+      "התיאום אינו מאושר",
+    );
+  });
+});
