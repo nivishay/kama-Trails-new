@@ -9,7 +9,10 @@ const MARKDOWN = readFileSync(
   "utf8",
 );
 
-export const metadata: Metadata = { title: "מדיניות פרטיות" };
+export const metadata: Metadata = {
+  title: "מדיניות פרטיות",
+  alternates: { canonical: "/privacy" },
+};
 
 export default function PrivacyPage() {
   return (

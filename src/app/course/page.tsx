@@ -9,6 +9,7 @@ import { COURSE_HERO, COURSE_PHOTOS } from "@/lib/content/photos";
 
 export const metadata: Metadata = {
   title: "קורס גולש עצמאי",
+  alternates: { canonical: "/course" },
   description:
     "קורס גולש עצמאי של שבילי קמה — 3 ימים המקנים כלים וידע לצאת לשטח באופן עצמאי ובטוח, בקבוצות קטנות וביחס אישי.",
 };

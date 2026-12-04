@@ -183,10 +183,12 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
   `/accessibility` statement should be reviewed to confirm it meets the required
   standard before cutover — or swap in a certified widget if legal needs one.
 
-## WhatsApp / automations (DECISIONS #57)
+## ~~WhatsApp / automations (DECISIONS #57)~~ — DROPPED (2026-12-04)
 
-- [ ] **Meta-approved WhatsApp templates** for every transactional message before launch (Niv drafts,
-  Stav finalizes wording) + sender-number approval + API access route chosen.
+> **Scratched by the client (2026-12-04):** WhatsApp / Meta automations are no longer in
+> scope for launch. Transactional WhatsApp templates + sender-number/API approval are not
+> required for the domain cutover. (The leads-capture WhatsApp auto-reply items under
+> "Leads capture & WhatsApp" are likewise not launch-blocking — revisit only if re-scoped.)
 
 ## Cardcom payment provider (DECISIONS #34–#40)
 
@@ -309,15 +311,24 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
 
 ## SEO & domain cutover (FINAL phase — see DECISIONS #3, #28)
 
-- [ ] URL structure mirrors the old site or a 1:1 redirect map is in place
+- [x] URL structure mirrors the old site or a 1:1 redirect map is in place
   (`meetings_docs/scrape_old.txt`) — no lost link equity on cutover.
-  - [ ] Redirect the old Hebrew legal slugs to the new ASCII routes:
-    `/מדיניות-פרטיות/` → `/privacy`, `/נגישות/` → `/accessibility`
-    (pages added in `src/app/privacy/`, `src/app/accessibility/`).
-  - [ ] **Redirect every old trail URL to its new `/trails/<slug>` route.** All 15
+  _Done (2026-12-04): full old→new 301/308 map in `next.config.ts` (`OLD_URL_REDIRECTS`),
+  covering all 15 trail pages + the marketing/info/taxonomy pages. Hebrew sources are
+  `encodeURI`-encoded so they match Next's encoded pathname; verified live against a
+  production build (`next start`) — e.g. `/אודות/` and `/מצוק-דלתון/` resolve 308→200 at
+  `/about` and `/trails/mitzpe-dalton`. **Note:** the old site served a single combined
+  policy page `/עמוד-מדיניות/` (→ `/privacy`); there is **no** old `/מדיניות-פרטיות/` or
+  `/נגישות/` URL to redirect (those are new routes), so the earlier assumption here was
+  corrected against the actual scrape._
+  - [x] Redirect the old combined policy slug to the new legal route:
+    `/עמוד-מדיניות/` → `/privacy` (the cookie banner's "לקריאה" link). No old
+    `/נגישות/` existed — `/accessibility` is a new page, nothing to redirect.
+  - [x] **Redirect every old trail URL to its new `/trails/<slug>` route.** All 15
     old-site trails now exist as `trails` rows (migration
     `supabase/migrations/20261010120000_seed_remaining_old_site_trails.sql`); the
-    new ASCII slugs differ from the old Hebrew URLs, so each needs a 1:1 redirect:
+    new ASCII slugs differ from the old Hebrew URLs, so each needs a 1:1 redirect
+    _(all 15 now in `OLD_URL_REDIRECTS`, verified)_:
     - `/מצוק-דלתון/` → `/trails/mitzpe-dalton`
     - `/מערת-קשת/` → `/trails/keshet-cave`
     - `/סנפלינג-וטיפוס-במחצבות-קדומים/` → `/trails/kedumim-quarry`
@@ -337,15 +348,46 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
     per trail before launch (set in the admin "מסלולים" editor, `/admin/trails`).
     The booking charge comes from each departure's own price, but the catalog
     default should still be correct.
-- [ ] `sitemap.xml` + `robots.txt` generated and correct.
-- [ ] Per-page metadata (title/description) and canonical URLs on every public route.
+- [x] `sitemap.xml` + `robots.txt` generated and correct. _Done (2026-12-04):
+  `src/app/sitemap.ts` (static marketing/legal routes + every trail slug from
+  `getTrails()`) and `src/app/robots.ts` (allow all, disallow `/admin` `/checkout`
+  `/api`, points at the sitemap + sets `host`). Both build as `○ Static` and serve
+  correctly. URLs resolve from `getSiteUrl()`, so they emit the live origin once
+  `NEXT_PUBLIC_SITE_URL=https://kamatrails.co.il` is set in prod (today they show the
+  configured dev origin — expected)._
+- [x] Per-page metadata (title/description) and canonical URLs on every public route.
+  _Done (2026-12-04): `metadataBase` + default OG added in `src/app/layout.tsx` (from
+  `getSiteUrl()`); per-page `alternates.canonical` on `/`, `/trails`, `/trails/[slug]`,
+  `/about`, `/testimonials`, `/rope-park`, `/course`, `/contact`, `/privacy`,
+  `/accessibility`, `/cancellation-policy`. The root canonical was deliberately NOT set
+  (it would be inherited by all children → every page canonical-ing to `/`)._
 - [ ] Trail images have alt text (`trail_images` + alt, DECISIONS #28).
+- [ ] **Conversion / analytics tracking tags are NOT implemented** (flagged 2026-12-04).
+  The old WordPress site ran **Google Analytics / Google Ads conversion tags + Meta
+  (Facebook) Pixel** — the privacy policy text still references them
+  (`src/content/legal/privacy.md` §§ on GA/Ads + Meta Pixel). The rebuild loads **none**:
+  no `gtag`/GTM/`dataLayer`/`fbq`/pixel anywhere, and the cookie banner
+  (`src/components/layout/cookie-consent.tsx`) only stores the choice. At cutover this
+  means **all analytics + ad-conversion attribution goes dark** and any running Google
+  Ads campaigns stop recording conversions. Before launch: get the GA4 measurement ID,
+  Google Ads conversion ID/label, and Meta Pixel ID from Stav/the WordPress site, add the
+  tags (prefer GTM or `next/script`), and **gate them on cookie consent** (see the Cookie
+  consent item above — "לאשר הכול" must enable them, "הכרחי בלבד" must not).
+- [ ] **Custom 404 page** in Hebrew RTL. _Done (2026-12-04): `src/app/not-found.tsx`
+  (noindex, links back to home + catalogue); builds as `○ Static /_not-found`._
 - [ ] Redirects verified for every old URL before DNS cutover to `kamatrails.co.il`.
+  _Core map verified against a local production build (2026-12-04); re-verify on the
+  live deployment after DNS cutover._
 
 ## Performance
 
-- [ ] Confirm all public routes are static/ISR (not `ƒ` dynamic) in `next build`
+- [x] Confirm all public routes are static/ISR (not `ƒ` dynamic) in `next build`
   output — dynamic renders on public pages are almost always a caching bug.
+  _Verified (2026-12-04): `/`, `/about`, `/accessibility`, `/cancellation-policy`,
+  `/contact`, `/course`, `/privacy`, `/rope-park`, `/testimonials`, `/robots.txt`,
+  `/sitemap.xml` all build `○ Static`; `/trails` is ISR (1m), `/trails/[slug]` SSG.
+  Only `/admin/*`, `/checkout/*`, `/api/*` are `ƒ` dynamic — correct (private, and
+  disallowed in robots.txt). Re-check after any public-page change._
 - [ ] Review `next.config.ts` `images.deviceSizes` — defaults generate variants up to
   3840px for source images that are ~768px wide (wasted bytes). Cap to sensible sizes.
 
@@ -389,5 +431,7 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
 
 - [ ] Error monitoring / logging wired for production.
 - [ ] DB backups configured and a restore tested.
-- [ ] Custom 404 / error pages in Hebrew RTL.
+- [x] Custom 404 page in Hebrew RTL. _Done (2026-12-04): `src/app/not-found.tsx`
+  (noindex). Still open: a custom `error.tsx` / `global-error.tsx` boundary in Hebrew RTL
+  for runtime render errors — nice-to-have, not launch-blocking._
 - [ ] Analytics installed (as decided).

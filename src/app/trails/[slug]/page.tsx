@@ -43,6 +43,7 @@ export async function generateMetadata({
   return {
     title: trail.name,
     description: trail.excerpt ?? undefined,
+    alternates: { canonical: `/trails/${trail.slug}` },
   };
 }
 

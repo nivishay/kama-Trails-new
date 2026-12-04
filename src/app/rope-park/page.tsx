@@ -9,6 +9,7 @@ import { ROPE_PARK_HERO, ROPE_PARK_PHOTOS } from "@/lib/content/photos";
 
 export const metadata: Metadata = {
   title: "פארק חבלים",
+  alternates: { canonical: "/rope-park" },
   description:
     "פארקי חבלים ניידים בכל רחבי הארץ — מתקנים מהנים ומאתגרים לכל הגילאים, בהתאמה אישית לאירועים, גיבושים ובתי ספר.",
 };

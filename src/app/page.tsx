@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck, Users, Baby, Building2 } from "lucide-react";
@@ -11,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { TrailCard } from "@/components/catalog/trail-card";
 import { HeroVideo } from "@/components/home/hero-video";
 import { PartnerLogosStrip } from "@/components/home/partner-logos-strip";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const AUDIENCE_FEATURES = [
   { Icon: Users, label: "משפחות וקבוצות פרטיות" },

@@ -14,6 +14,7 @@ import {
 
 export const metadata: Metadata = {
   title: "אודות",
+  alternates: { canonical: "/about" },
   description:
     "שבילי קמה — חברה ממעלה גמלא העוסקת בהדרכות וטיולי סנפלינג בכל רחבי הארץ, בהסמכת וינגייט ומשרד התרבות והספורט.",
 };

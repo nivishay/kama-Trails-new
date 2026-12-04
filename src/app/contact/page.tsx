@@ -8,7 +8,10 @@ import { CONTACT_HERO, TESTIMONIALS_PHOTOS } from "@/lib/content/photos";
 import { CONTACT } from "@/lib/site";
 import { ContactForm } from "./contact-form";
 
-export const metadata: Metadata = { title: "צור קשר" };
+export const metadata: Metadata = {
+  title: "צור קשר",
+  alternates: { canonical: "/contact" },
+};
 
 export default function ContactPage() {
   return (

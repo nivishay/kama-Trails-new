@@ -11,6 +11,7 @@ import { TESTIMONIALS_HERO, TESTIMONIALS_PHOTOS } from "@/lib/content/photos";
 
 export const metadata: Metadata = {
   title: "המלצות",
+  alternates: { canonical: "/testimonials" },
   description:
     "גאים לשרת את מאות לקוחותינו — טיולי סנפלינג, קניונינג ואתגר מודרכים לכל גיל.",
 };
