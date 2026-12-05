@@ -157,3 +157,50 @@ _Avoid_: Consent (ambiguous — the booking consents are different), subscriptio
 **Admin**:
 A staff member (currently Stav / סתיו) who manages Trails, Departures, and Bookings via the gated `/admin` area.
 _Avoid_: Manager, Operator, מנהל
+
+## Black Canyon / INPA (admin-only section, `bc_*` tables)
+
+A separate admin section for the Black Canyon (הנקיק השחור) tour, where the nature authority
+(INPA, רשות הטבע והגנים) approves seats per date. It is **not** merged with Departures/Bookings
+yet (design: `docs/black-canyon-admin-design.md`). Terms below are specific to it.
+
+**Tour Day** (`bc_tour_days`):
+A date on which Black Canyon tours run. Several INPA Reservations and Tours may share one date.
+_Avoid_: Departure (a different, public-catalog concept)
+
+**Tour** (`bc_tours`):
+One group on a Tour Day. A default Tour (`הנקיק השחור`) is created with every Tour Day; the UI only
+ever uses that one.
+
+**Authority Reservation** (תיאום ברשות):
+One INPA reservation. The first on a date is `original`, later ones `supplement` — a supplement is
+**always a new row**, never an edit.
+_Avoid_: Booking (a Booking is a customer's)
+
+**Authority Change** (שינוי מול הרשות):
+A change requested from the INPA (reduce / increase / cancel). **Only an approved change affects
+the seat count**; a merely requested one never does.
+
+**Approved Seats** (מקומות שאושרו):
+Seats the INPA actually approved for a date. Computed from confirmed Reservations plus approved
+Changes — never stored as a counter.
+
+**Committed Seats** (מקומות שמורים):
+Participants of customer bookings in status `held` or `confirmed`, **paid or not**. Inquiries
+never count.
+
+**Seat Balance** (יתרה):
+Approved Seats − Committed Seats. Negative means a **shortfall at the INPA**. Unrelated to the
+deferred payment **Balance** above.
+
+**Authority Payment**:
+Money paid to (or refunded by) the INPA for one Reservation. The amount is always positive; the
+direction is its `kind`.
+
+**Customer Booking** (הזמנת לקוח, `bc_bookings`):
+A customer's booking for a Tour. **Cancelling is the only way to remove one — there are no deletes.**
+Partial cancellation reduces what is committed to the customer, never the INPA's approved seats.
+
+**Business Rules** (כללים עסקיים):
+A single settings row for values the business plan marks as *unverified* (cancellation days and
+cutoff, warning window, default prices, retention period).

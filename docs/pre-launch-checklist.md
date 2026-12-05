@@ -385,6 +385,67 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
   cancelled-but-unrefunded (loud error → manual Cardcom refund), a deliberate trade vs. the previous
   silent double-refund._
 
+## 🚨 Security: self-promotion to admin (fix authored, must be applied)
+
+- [ ] **Apply `20261204150000_profiles_role_lockdown.sql` to Preview AND prod now** — not tied to
+  any feature. Before it, any user who signs up could `PATCH /rest/v1/profiles` with
+  `{"role":"admin"}` using the public anon key and their own token, and become admin (all admin
+  RLS and RPCs, customer PII, refunds). Verified exploitable locally. The fix revokes client
+  writes to `role` and adds a trigger that refuses role changes by non-admins. Regression test:
+  `test/reservation/profiles-role.integration.test.ts`. After applying, check in prod that no
+  unexpected `profiles.role = 'admin'` rows exist (`select id, created_at from profiles where
+  role = 'admin'`) and demote any you don't recognise.
+
+## Black Canyon admin section (`bc_*`, design: `docs/black-canyon-admin-design.md`)
+
+- [ ] **Apply migration `20261204120000_bc_foundation.sql`** — _authored only; NOT applied to any
+  cloud project._ Apply to Preview (`kama_trails_preview`) first, run `npm run test:integration`
+  against it, then to prod (`kama_trails`), **before** merging code that depends on it. Additive
+  (new `bc_*` tables/functions only). Phase 1 PR.
+- [ ] **Apply migration `20261204130000_bc_operations.sql`** (the write RPCs) right after the
+  foundation migration — same order: Preview first, then prod, before merging code that calls it.
+  Phase 3 PR. Authored only; not applied to any cloud project.
+- [ ] **Stricter-than-Django RPC rules to confirm with Stav:** `bc_add_reservation` needs seats ≥ 1;
+  `bc_add_change` requires reduce < 0 / increase > 0 (cancel ignores the delta) so a sign typo
+  cannot raise the approved seats; `bc_cancel_by_authority` and `bc_decide_change` are idempotent.
+- [ ] **Retention is not scheduled.** `bc_anonymize_old_bookings()` exists but nothing calls it and
+  `bc_business_rules.booking_retention_months` is NULL (= never anonymize). Decide the retention
+  period (design §12 Q3); if wanted, enable `pg_cron` and schedule it. Do not enable silently.
+- [ ] **Confirm CI is green for `test/black-canyon/*.integration.test.ts`** ("DB integration
+  tests" job — no workflow change needed). They pass locally against a fresh `supabase db reset`
+  (180 tests). _Heads-up: on newer Supabase stacks new public tables get no automatic grants, so
+  every `bc_*` migration states its grants explicitly; keep doing that._
+- [ ] Business rules are unverified (cancellation days/cutoff, holidays, prices) — confirm with
+  Stav before relying on the deadline flags (design §12 Q4).
+- [x] **Black Canyon browser smoke is in CI** (`e2e/black-canyon.spec.ts`, run by the existing
+  "Flow (e2e) smoke" job): anonymous / non-admin refusal plus create reservation → booking →
+  payment → safe CSV. It does not cover settings, reservation detail edit/changes, attendance or
+  cancel flows; extend it if those should block merges.
+- [ ] **Booking cancel does not adjust price / paid / payment status** (same as Django; design §12).
+  Confirm with Stav whether a refund-pending status should be set automatically. Phase 5.
+- [x] **Notice banners no longer come from the URL**: a one-time `bc_flash` cookie (scoped to
+  `/admin/black-canyon`, 60 s, SameSite=Strict) carries them, so customer names stay out of URLs/logs
+  and a crafted link cannot show an admin a fake banner. `src/lib/admin/black-canyon/flash.ts`.
+- [ ] **Apply migration `20261204140000_bc_settings_and_detail.sql`** (absence-reason `is_active`, audit,
+  `bc_update_reservation`) to Preview, then prod, **before** merging code that uses it: the day page,
+  attendance and CSV export select `is_active` and error without it. Authored only; applied to a
+  local DB. Phases 6–7.
+- [ ] **Apply migration `20261204160000_bc_status_guards.sql`** after the Phase 6–7 one (Preview,
+  then prod): confirm only from not-submitted/submitted/rejected; changes only on a confirmed
+  reservation. Review fix.
+- [ ] **UX review leftovers (not fixed yet):** the global admin header takes ~185px on phones
+  (shared `admin-sidebar.tsx`, not Black Canyon); money shows agorot only when present, so one
+  column can mix "₪512,170.50" and "₪20,800"; debts dates are numeric while other screens use
+  "23 בפברואר"; confirm accepts more approved seats than requested without a warning; attendance
+  "fewer came" doesn't require an absence reason; an approved "cancel" change still shows the full
+  amount due as open debt (product decision with Stav). Review of Dec 2026.
+- [ ] **CSV export contains PII and is not audit-logged.** Admin-only (403 otherwise). Decide if
+  exports need an audit row. `black-canyon/export/bookings/route.ts`. Phase 6.
+- [ ] **Anonymization execution is not exposed in the UI** (dry run only) and not scheduled; see the
+  retention item above. Phase 7.
+- [ ] **Admin guard is duplicated per action by design** (`adminClientOrNull`): any new Black Canyon
+  action or route handler must call it first. Phase 6.
+
 ## Operational readiness
 
 - [ ] Error monitoring / logging wired for production.

@@ -35,7 +35,7 @@ export default async function DashboardLayout({
   }
 
   return (
-    <div className="flex min-h-screen bg-muted/40">
+    <div className="flex min-h-screen flex-col bg-muted/40 md:flex-row">
       <AdminSidebar email={user.email ?? ""} />
       <div className="min-w-0 flex-1">
         <main className="mx-auto max-w-6xl px-4 py-8 md:px-8">{children}</main>

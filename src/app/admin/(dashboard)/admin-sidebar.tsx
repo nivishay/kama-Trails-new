@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   LogOut,
   Map as MapIcon,
+  Mountain,
   Sparkles,
   Users,
   type LucideIcon,
@@ -35,6 +36,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/private-trips/new", label: "טיול פרטי", icon: Sparkles },
   { href: "/admin/trails", label: "מסלולים", icon: MapIcon },
   { href: "/admin/leads", label: "פניות", icon: Inbox },
+  { href: "/admin/black-canyon", label: "הנקיק השחור", icon: Mountain },
 ];
 
 function isActive(pathname: string, item: NavItem): boolean {
