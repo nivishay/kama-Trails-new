@@ -20,8 +20,8 @@ Legend: `[ ]` open · `[x]` done.
   every trail shows "אין תאריכים קרובים" at launch.
 - [x] **Legal sign-off** (Ran): waiver + cancellation-policy text + version constants.
   _Confirmed done — no further change needed (2026-12-08)._
-- [ ] **GTM** (`GTM-N3C4822`) conversion trigger re-pointed to the `booking_confirmed`
-  dataLayer event (Stav's GTM login); confirm/add a GA4 tag inside the container if wanted.
+- [ ] **GTM / Google Ads conversion** wired (Stav's GTM login) — **NOT a launch blocker**;
+  can be done any time, including after the transfer. Full steps in **section G** below.
 - [x] `src/content/legal/privacy.md` corrected to match reality. _Done (2026-12-08):
   rewrote the cookies section → Google Tag Manager + Google Ads (GA "may be used"),
   **removed the false Meta/Facebook Pixel section**, and the consent clause now states
@@ -78,6 +78,42 @@ Legend: `[ ]` open · `[x]` done.
   Search Console**; request indexing of key pages; watch Coverage. (Same domain → no
   Change-of-Address needed.)
 - [ ] GTM fires after consent; a test conversion appears in Google Ads / GTM Preview.
+
+---
+
+## G. GTM / Google Ads conversion — final plan (not a launch blocker)
+
+**Effect:** GTM has **no effect on SEO** (it loads deferred + consent-gated). It matters
+only for **Google Ads conversion measurement + smart bidding**. Ads keep running without
+it — only the "which click produced a booking" signal is missing until it's wired. Safe to
+do any time: before cutover, right after, or even after the account transfer.
+
+**Done in code — nothing more to build:**
+- The app loads container **`GTM-N3C4822`**, consent-gated (only after "לאשר הכול").
+- `/checkout/success` pushes a **`booking_confirmed`** dataLayer event with `transaction_id`
+  (the booking access token), `value`, and `currency: ILS`
+  (`src/lib/analytics/gtm.ts`, `src/app/checkout/success/booking-status-poller.tsx`).
+- **Scope decided (2026-12-08):** we track the **paid booking** as the conversion. **No**
+  contact-form / `generate_lead` event — deliberately not added.
+
+**Stav's GTM step (~2 min, at `tagmanager.google.com` → container `GTM-N3C4822`):**
+- [ ] Create a **trigger**: type *Custom Event*, event name = `booking_confirmed`.
+- [ ] Attach the **existing Google Ads conversion tag** (`AW-10815899598`) to that trigger.
+  The conversion **label is already baked into the container**, so there's no need to open
+  Google Ads — just reuse the tag. *(The old Elementor form-submit trigger won't fire on the
+  new React checkout — that's exactly why we hook the `booking_confirmed` event instead.)*
+- [ ] (Optional) map `value` / `currency` / `transaction_id` from dataLayer variables so the
+  conversion records the amount and de-duplicates on a page refresh.
+- [ ] **Preview** → run a test booking → confirm the event fires and the conversion tag
+  triggers → **Publish** the container version.
+
+**Transfer caveat:** keep the **same `GTM-N3C4822` container** through the handover — add Stav
+as admin / transfer ownership; do **not** delete-and-recreate it. The ID is hardcoded in the
+app, so a new container ID would need a code change + redeploy.
+
+**Timing:** until it's wired, bookings aren't recorded as Google Ads conversions (not
+retroactive) and smart/automated bidding has no signal to optimize toward. If Stav runs
+conversion-based campaigns, do it soon after cutover; otherwise whenever is convenient.
 
 ---
 
