@@ -22,8 +22,10 @@ Legend: `[ ]` open · `[x]` done.
   _Confirmed done — no further change needed (2026-12-08)._
 - [ ] **GTM** (`GTM-N3C4822`) conversion trigger re-pointed to the `booking_confirmed`
   dataLayer event (Stav's GTM login); confirm/add a GA4 tag inside the container if wanted.
-- [ ] `src/content/legal/privacy.md` corrected to match reality (GTM + Google Ads; the
-  Meta-Pixel/GA claims are legacy — the live site has neither).
+- [x] `src/content/legal/privacy.md` corrected to match reality. _Done (2026-12-08):
+  rewrote the cookies section → Google Tag Manager + Google Ads (GA "may be used"),
+  **removed the false Meta/Facebook Pixel section**, and the consent clause now states
+  tracking is opt-in/blocking (loads only after "לאשר הכול")._
 - [x] The ₪1 live-test charge (`270117633`) voided in the Cardcom dashboard. _Confirmed._
 
 ## B. Stage on Vercel — reversible, no public impact
