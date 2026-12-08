@@ -19,13 +19,23 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
 
 ## Booking & reservations correctness
 
-- [ ] **Add `revalidatePath("/trails")` + `revalidatePath("/trails/[slug]")` on
+- [~] **Add `revalidatePath("/trails")` + `revalidatePath("/trails/[slug]")` on
   booking events** when booking goes live. The catalog is ISR-cached with
   `revalidate = 60` (see `src/app/trails/page.tsx`, `src/app/trails/[slug]/page.tsx`),
   so without on-demand revalidation a filled/cancelled departure can look stale for
   up to 60s. Overbooking is already impossible (the reservation path re-checks the DB
   at booking time) — this is a freshness/UX item, not a safety one.
   _Deferred in PR: ISR caching for the trails catalog._
+  - _2026-12-08: the **admin-edit** side of this is now done. The homepage (`src/app/page.tsx`)
+    was fully static (no `revalidate`) and `revalidateTrail` only busted `/trails` +
+    `/trails/[slug]`, so an admin price edit never reached the homepage's featured cards (Stav
+    reported a stuck ₪330). Fixed: homepage is now ISR (`revalidate = 60`), trail edits also
+    `revalidatePath("/")`, and `departures/actions.ts` now calls a `revalidatePublicCatalog()`
+    helper (`/`, `/trails`, `/trails/[slug]`) on create/update/status-toggle/cancel. Verified:
+    `/` now has `initialRevalidateSeconds = 60` in the prerender manifest; build/tsc/lint clean._
+  - _Still open: revalidation on **customer booking-confirm** events (the webhook/confirm path in
+    `record_payment_and_confirm` → availability/free-spots freshness), which the admin-edit fix
+    does not cover._
 - [x] Fix the hardcoded `15 minutes` hold in `book_trip` to the `HOLD_MINUTES` constant
   (`= Cardcom session + buffer`, strictly greater — DECISIONS #44). _Done: `book_trip` now
   uses `HOLD_MINUTES = 40` (migration `20260813120000_cardcom_payment_confirm.sql`)._ The

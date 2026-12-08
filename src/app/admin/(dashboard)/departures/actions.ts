@@ -10,6 +10,20 @@ import type { DepartureStatus } from "@/lib/catalog/types";
 const DEPARTURES_PATH = "/admin/departures";
 const STATUSES: DepartureStatus[] = ["open", "closed", "cancelled"];
 
+/**
+ * Revalidate every public page a departure change affects: the homepage (featured
+ * trails + next departure), the catalog list, and all trail detail pages. Without
+ * this, a new/edited/closed/cancelled departure only surfaces after each page's
+ * 60s ISR window — and never on the homepage, which the admin list alone can't
+ * refresh. The `[slug]` page type revalidates all trail detail pages at once
+ * (the action knows the trail_id, not the slug).
+ */
+function revalidatePublicCatalog(): void {
+  revalidatePath("/");
+  revalidatePath("/trails");
+  revalidatePath("/trails/[slug]", "page");
+}
+
 /** Result surfaced back to the form via useActionState. */
 export type DepartureFormState = { error?: string };
 
@@ -118,6 +132,7 @@ export async function createDeparture(
   }
 
   revalidatePath(DEPARTURES_PATH);
+  revalidatePublicCatalog();
   redirect(DEPARTURES_PATH);
 }
 
@@ -142,6 +157,7 @@ export async function setDepartureStatus(formData: FormData): Promise<void> {
   }
 
   revalidatePath(DEPARTURES_PATH);
+  revalidatePublicCatalog();
 }
 
 // Cancel a whole departure (2b): full refund to every active booking (#58), then mark it
@@ -165,6 +181,7 @@ export async function cancelDepartureAction(
       await cancelDepartureWithRefunds(id);
     revalidatePath(DEPARTURES_PATH);
     revalidatePath(`/admin/bookings/${id}`);
+    revalidatePublicCatalog();
     return { done: true, cancelledBookings, totalRefunded };
   } catch (error) {
     return { error: (error as Error).message };
@@ -201,5 +218,6 @@ export async function updateDeparture(
   }
 
   revalidatePath(DEPARTURES_PATH);
+  revalidatePublicCatalog();
   redirect(DEPARTURES_PATH);
 }

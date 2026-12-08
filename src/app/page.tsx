@@ -15,6 +15,12 @@ import { PartnerLogosStrip } from "@/components/home/partner-logos-strip";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
+// The homepage lists featured trails + their next departure, so it must stay
+// fresh when admins edit a trail's price or a departure. ISR is a time-based
+// backstop; the trail/departure admin actions also call `revalidatePath("/")`
+// for instant freshness (mirrors `/trails`).
+export const revalidate = 60;
+
 const AUDIENCE_FEATURES = [
   { Icon: Users, label: "משפחות וקבוצות פרטיות" },
   { Icon: Baby, label: "ילדים ונוער" },
