@@ -18,14 +18,13 @@ Legend: `[ ]` open · `[x]` done.
 - [ ] **Real departures + prices created** by Stav in `/admin/departures`. ⚠️ The
   catalog is empty after the 2026-12-08 production cleanup — without real departures
   every trail shows "אין תאריכים קרובים" at launch.
-- [ ] **Legal sign-off** (Ran): waiver + cancellation-policy text finalized →
-  `WAIVER_VERSION` / `POLICY_VERSION` bumped (app constant **and** the DB `book_trip` /
-  `admin_book_private_trip` migration together).
+- [x] **Legal sign-off** (Ran): waiver + cancellation-policy text + version constants.
+  _Confirmed done — no further change needed (2026-12-08)._
 - [ ] **GTM** (`GTM-N3C4822`) conversion trigger re-pointed to the `booking_confirmed`
   dataLayer event (Stav's GTM login); confirm/add a GA4 tag inside the container if wanted.
 - [ ] `src/content/legal/privacy.md` corrected to match reality (GTM + Google Ads; the
   Meta-Pixel/GA claims are legacy — the live site has neither).
-- [ ] The ₪1 live-test charge (`270117633`) voided in the Cardcom dashboard.
+- [x] The ₪1 live-test charge (`270117633`) voided in the Cardcom dashboard. _Confirmed._
 
 ## B. Stage on Vercel — reversible, no public impact
 
@@ -90,16 +89,65 @@ the old site is not.
 
 ---
 
-## Account/ownership transfer to Stav (separate from DNS)
+## Account & asset ownership transfer to Stav
 
-- [ ] **Supabase** `kama_trails` → transfer to an org Stav owns (or add him as org Owner);
-  **rotate the service/secret keys afterward**.
-- [ ] **Vercel** project → transfer to Stav's team (env vars travel with it) or add as Owner.
-- [ ] **GitHub** `nivishay/kama-Trails-new` → transfer repo or add Stav as admin; reconnect
-  Vercel's git integration.
-- [ ] **Google** (GTM `GTM-N3C4822`, Ads `AW-10815899598`, GA4, Search Console) → grant Stav
-  admin / transfer ownership.
-- [ ] **Domain** registrar/DNS → ensure Stav controls it. **Cardcom** (198493) is already his.
+The handover of every system to Stav's own accounts. Two models: **full transfer**
+(recommended — true ownership, Niv fully out) or **add-as-admin** (Niv keeps the
+account, Stav co-admins). Do these **after** cutover is verified and stable, so the
+live site is never mid-transfer. **Prereq:** Stav creates his own accounts first
+(Supabase, Vercel, GitHub, Cloudflare, Upstash) — Google/Cardcom he already has.
+
+### 1. Supabase — project `kama_trails` (ref `nbjkcszrxtpkbqyaccmw`)
+- [ ] Stav creates a Supabase account + an **organization** (billing lives on the org;
+  move the paid plan to his org).
+- [ ] Transfer the project: **Project Settings → General → Transfer project** → to Stav's
+  org (he accepts). Storage (`trip_photos` bucket) + the DB travel with it.
+- [ ] (Optional) transfer/retire the `kama_trails_preview` dev project too.
+- [ ] **After transfer, rotate** the DB password + the `service`/`secret` and
+  `publishable`/`anon` keys, then update them in Vercel env. (Niv held these — see
+  "Security hygiene" below.)
+
+### 2. Vercel — the project (currently under `nivishays-projects`)
+- [ ] Stav creates a Vercel account/team (billing on his team).
+- [ ] **Project Settings → Advanced → Transfer Project** → to Stav's team (he accepts).
+  Env vars and attached domains travel with it.
+- [ ] Verify the Git integration still points at the repo (reconnect after the GitHub
+  transfer below if needed).
+
+### 3. GitHub — repo `nivishay/kama-Trails-new`
+- [ ] Transfer the repository: **Settings → General → Danger Zone → Transfer ownership**
+  → to Stav's GitHub account/org (he accepts). *(Or, to keep it under Niv: add Stav as an
+  admin collaborator — but full transfer is the clean handover.)*
+- [ ] Reconnect Vercel → Git to the new repo location and confirm a deploy builds.
+
+### 4. Google assets (Stav's business — move to his Google account)
+- [ ] **Google Tag Manager** (`GTM-N3C4822`): add Stav as Account **Admin**; after he
+  confirms, remove Niv's access.
+- [ ] **Google Ads** (`AW-10815899598`): ensure Stav is Admin on the account.
+- [ ] **Google Analytics** (GA4, if one exists in the container): Admin → Stav.
+- [ ] **Google Search Console** (`kamatrails.co.il` property): add Stav as **Owner** and
+  verify ownership (needed for sitemap submission + indexing monitoring).
+
+### 5. Domain registrar — `kamatrails.co.il`
+- [ ] Ensure Stav controls the registrar account (domain registration + renewal + DNS).
+  If it's under Niv/a third party, transfer the domain registration to Stav's registrar
+  account. *(This is separate from the DNS cutover in section E.)*
+
+### 6. Third-party service secrets (hand over or recreate under Stav)
+- [ ] **Cloudflare Turnstile** (bot-gate site+secret keys): recreate under Stav's Cloudflare
+  account (or transfer), update Vercel env.
+- [ ] **Upstash Redis** (rate-limit URL+token): recreate under Stav's Upstash account (or
+  transfer), update Vercel env.
+- [ ] **Cardcom** (terminal `198493`): already Stav's — just confirm he has dashboard login
+  and the **live** API keys in Vercel are current. No transfer needed.
+
+### 7. Security hygiene (after Stav confirms everything works)
+- [ ] **Rotate every secret Niv had access to:** Supabase DB password + service/anon keys,
+  Cardcom API password (if shared), Turnstile secret, Upstash token. Update Vercel env with
+  the rotated values and redeploy.
+- [ ] Remove Niv's membership from each account once Stav confirms the live site is healthy
+  (keep access during the rollback safety window).
+- [ ] Delete local `.env` / backups holding old secrets from Niv's machine.
 
 ---
 
