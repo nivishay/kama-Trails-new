@@ -182,11 +182,13 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
 
 ## Cookie consent & accessibility widget (feat/accessibility-cookie-widgets)
 
-- [ ] **Gate tracking scripts on cookie consent.** The banner
-  (`src/components/layout/cookie-consent.tsx`) today loads no analytics/marketing
-  scripts, so "לאשר הכול" and "הכרחי בלבד" currently behave the same (both just store
-  the choice in `localStorage["kama-cookie-consent"]`). When analytics/pixels are added,
-  load them only when the stored value is `accepted`, and honour "necessary only".
+- [x] **Gate tracking scripts on cookie consent.** _Done (2026-12-08): tracking is now
+  opt-in / blocking. `src/lib/analytics/consent.ts` is the single source of truth for the
+  `localStorage["kama-cookie-consent"]` choice + a same-tab change event; the banner
+  (`cookie-consent.tsx`) writes via `writeConsent`, and `GoogleTagManager`
+  (`src/components/analytics/google-tag-manager.tsx`) injects GTM **only** when the stored
+  value is `accepted` — "הכרחי בלבד" and "no choice yet" load nothing. Verified: `GTM-N3C4822`
+  appears 0× in the prerendered static HTML (client-injected post-consent only)._
 - [ ] **Legal review of accessibility compliance (IS 5568 / תקנות נגישות).** The
   self-built toolbar (`src/components/accessibility/accessibility-widget.tsx`:
   font-size, invert, grayscale, highlight-links, readable-font) plus the existing
@@ -371,18 +373,27 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
   `/about`, `/testimonials`, `/rope-park`, `/course`, `/contact`, `/privacy`,
   `/accessibility`, `/cancellation-policy`. The root canonical was deliberately NOT set
   (it would be inherited by all children → every page canonical-ing to `/`)._
+- [x] **JSON-LD structured data** (parity with the old Yoast schema + better).
+  _Done (2026-12-08): `src/lib/seo/structured-data.ts` + `<JsonLd>` render Organization +
+  WebSite sitewide (`layout.tsx`) and per-trail Product+Offer (starting price) + BreadcrumbList
+  (`trails/[slug]/page.tsx`). Verified present in prerendered HTML. The old site had only basic
+  Yoast WebPage schema; this adds entity + price data. Trail is modelled as Product+Offer for
+  the price rich result — revisit as TouristTrip/Event per departure if an SEO review prefers._
 - [ ] Trail images have alt text (`trail_images` + alt, DECISIONS #28).
-- [ ] **Conversion / analytics tracking tags are NOT implemented** (flagged 2026-12-04).
-  The old WordPress site ran **Google Analytics / Google Ads conversion tags + Meta
-  (Facebook) Pixel** — the privacy policy text still references them
-  (`src/content/legal/privacy.md` §§ on GA/Ads + Meta Pixel). The rebuild loads **none**:
-  no `gtag`/GTM/`dataLayer`/`fbq`/pixel anywhere, and the cookie banner
-  (`src/components/layout/cookie-consent.tsx`) only stores the choice. At cutover this
-  means **all analytics + ad-conversion attribution goes dark** and any running Google
-  Ads campaigns stop recording conversions. Before launch: get the GA4 measurement ID,
-  Google Ads conversion ID/label, and Meta Pixel ID from Stav/the WordPress site, add the
-  tags (prefer GTM or `next/script`), and **gate them on cookie consent** (see the Cookie
-  consent item above — "לאשר הכול" must enable them, "הכרחי בלבד" must not).
+- [~] **Conversion / analytics tracking tags** (flagged 2026-12-04; code built 2026-12-08).
+  _Audited the LIVE site 2026-12-08: it loads exactly **GTM `GTM-N3C4822`** + **Google Ads
+  conversion `AW-10815899598`** (via gtag). **No GA4 `G-`, no Meta Pixel `fbq`** in the page
+  source (the `privacy.md` Meta-Pixel text is legacy/inaccurate — there is no pixel)._
+  _Built (2026-12-08): the same `GTM-N3C4822` container now loads in the app, consent-gated
+  (`GoogleTagManager` + `src/lib/analytics/gtm.ts`), and `/checkout/success` pushes a
+  `booking_confirmed` dataLayer event (transaction_id = access token, value, currency ILS)
+  for the Ads conversion — see `booking-status-poller.tsx`._
+  - [ ] **In GTM (needs Stav's login):** re-point the `AW-10815899598` conversion trigger to
+    the `booking_confirmed` event (no new conversion action), and confirm whether a GA4 tag
+    already lives inside the container (it isn't in page source — may be GTM-managed or absent;
+    add a GA4 tag in GTM if Stav wants analytics).
+  - [ ] Update `src/content/legal/privacy.md` to match reality (GTM + Google Ads; drop the
+    stale Meta-Pixel / GA claims) before launch.
 - [ ] **Custom 404 page** in Hebrew RTL. _Done (2026-12-04): `src/app/not-found.tsx`
   (noindex, links back to home + catalogue); builds as `○ Static /_not-found`._
 - [ ] Redirects verified for every old URL before DNS cutover to `kamatrails.co.il`.

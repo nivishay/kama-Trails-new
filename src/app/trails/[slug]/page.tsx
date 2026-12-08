@@ -16,6 +16,11 @@ import { trailImageUrl } from "@/lib/catalog/trail-image";
 import { TrailQuickFacts } from "@/components/catalog/trail-quick-facts";
 import { TrailGallery } from "@/components/catalog/trail-gallery";
 import { DepartureList } from "@/components/catalog/departure-list";
+import { JsonLd } from "@/components/seo/json-ld";
+import {
+  trailBreadcrumbJsonLd,
+  trailJsonLd,
+} from "@/lib/seo/structured-data";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -144,6 +149,9 @@ export default async function TrailDetailPage({
 
   return (
     <div>
+      <JsonLd
+        data={[trailJsonLd(trail, heroUrl), trailBreadcrumbJsonLd(trail)]}
+      />
       <section className="relative flex min-h-[460px] items-end overflow-hidden text-ink-foreground">
         {heroUrl && (
           <Image

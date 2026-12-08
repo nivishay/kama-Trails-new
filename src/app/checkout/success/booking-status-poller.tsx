@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { formatTrailDate } from "@/lib/format/date";
 import { formatPrice } from "@/lib/format/price";
+import { trackBookingConfirmed } from "@/lib/analytics/gtm";
+import { hasAnalyticsConsent } from "@/lib/analytics/consent";
 
 interface BookingView {
   status: string;
@@ -26,6 +28,7 @@ const MAX_ATTEMPTS = 40; // ~2 minutes, then stop hammering and reassure the cus
 export function BookingStatusPoller({ token }: { token: string }) {
   const [booking, setBooking] = useState<BookingView | null>(null);
   const [timedOut, setTimedOut] = useState(false);
+  const conversionSent = useRef(false);
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
@@ -57,6 +60,21 @@ export function BookingStatusPoller({ token }: { token: string }) {
       clearTimeout(timer);
     };
   }, [token]);
+
+  // Fire the Google Ads conversion exactly once, when the booking confirms and
+  // only if the visitor accepted marketing cookies. The access token is the
+  // transaction id so GTM/Ads de-duplicates a page refresh.
+  useEffect(() => {
+    if (conversionSent.current || booking?.status !== "confirmed") return;
+    if (!hasAnalyticsConsent()) return;
+    trackBookingConfirmed({
+      transactionId: token,
+      value: booking.total_amount,
+      trailName: booking.trail_name,
+      participants: booking.participants_count,
+    });
+    conversionSent.current = true;
+  }, [booking, token]);
 
   if (booking?.status === "confirmed") {
     return (

@@ -4,6 +4,12 @@ import "./globals.css";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteChrome } from "@/components/layout/site-chrome";
+import { GoogleTagManager } from "@/components/analytics/google-tag-manager";
+import { JsonLd } from "@/components/seo/json-ld";
+import {
+  organizationJsonLd,
+  webSiteJsonLd,
+} from "@/lib/seo/structured-data";
 import { getSiteUrl } from "@/lib/site-url";
 
 const heebo = Heebo({
@@ -41,6 +47,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${heebo.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-background text-foreground">
+        <GoogleTagManager />
+        <JsonLd data={[organizationJsonLd(), webSiteJsonLd()]} />
         <SiteChrome header={<SiteHeader />} footer={<SiteFooter />}>
           {children}
         </SiteChrome>
