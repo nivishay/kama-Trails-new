@@ -448,6 +448,12 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
   (`isProductionDeployment()`, `src/lib/env/deployment.ts`) so a missing key surfaces as a visibly
   broken contact form instead of an open gate. **Still must set the prod keys** (see Leads section) —
   the fail-closed is a backstop, not a substitute.
+  - _2026-12-15 (UPDATED): **Turnstile is now OPTIONAL** — `verifyTurnstile` fails **open** (allows)
+    when `TURNSTILE_SECRET_KEY` is unset, in all environments. The contact form at launch is protected
+    by the **honeypot + the Upstash per-IP rate limit** (which is now configured via the Vercel Upstash
+    integration; `resolveRedisRest` reads its prefixed `*_KV_REST_API_URL/_TOKEN` vars). Turnstile
+    auto-re-enables the moment both keys are set — recommended to add post-launch for stronger bot
+    protection. The rate-limiter still fails **closed** in production when Upstash is unset._
 - [x] **Double-cancel double-refund race fixed** (QA sweep 2026-10-09). `cancel-booking.ts` used to
   `provider.refund()` *before* flipping the row, so two near-simultaneous admin cancels both refunded
   at Cardcom while the ledger showed one. Reworked into a two-phase flow

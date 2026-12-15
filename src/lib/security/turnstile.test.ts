@@ -14,11 +14,11 @@ describe("verifyTurnstile", () => {
     await expect(verifyTurnstile("any-token")).resolves.toBe(true);
   });
 
-  it("fails closed (returns false) when no secret is configured in production", async () => {
+  it("bypasses (returns true) when no secret is configured, even in production — Turnstile is an optional layer", async () => {
     vi.stubEnv("VERCEL_ENV", "production");
     vi.stubEnv("TURNSTILE_SECRET_KEY", "");
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(verifyTurnstile("any-token")).resolves.toBe(false);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await expect(verifyTurnstile("any-token")).resolves.toBe(true);
   });
 
   it("fails a missing token when a secret IS configured", async () => {
