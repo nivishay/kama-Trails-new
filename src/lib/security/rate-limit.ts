@@ -13,11 +13,22 @@ const CONTACT_WINDOW = "1 h";
 
 let cachedLimiter: Ratelimit | null | undefined;
 
+/** First non-empty value among the given env vars, or undefined. */
+function readEnv(...names: string[]): string | undefined {
+  for (const name of names) {
+    const value = process.env[name];
+    if (value) return value;
+  }
+  return undefined;
+}
+
 function getContactLimiter(): Ratelimit | null {
   if (cachedLimiter !== undefined) return cachedLimiter;
 
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  // Accept either naming: the explicit UPSTASH_* vars (manual setup) or the KV_* vars the Vercel
+  // Marketplace Upstash integration injects — same Redis, different convention.
+  const url = readEnv("UPSTASH_REDIS_REST_URL", "KV_REST_API_URL");
+  const token = readEnv("UPSTASH_REDIS_REST_TOKEN", "KV_REST_API_TOKEN");
   if (!url || !token) {
     console.warn(
       "[rate-limit] Upstash not configured — contact rate limiting disabled (dev only).",
