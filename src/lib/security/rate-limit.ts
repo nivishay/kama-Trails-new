@@ -22,13 +22,34 @@ function readEnv(...names: string[]): string | undefined {
   return undefined;
 }
 
+const KV_URL_SUFFIX = "KV_REST_API_URL";
+
+/**
+ * Resolve the Upstash REST credentials. Accepts, in order:
+ *  1. the explicit `UPSTASH_REDIS_REST_URL` / `_TOKEN` names (manual setup);
+ *  2. the vars the Vercel Upstash integration injects — `<PREFIX>KV_REST_API_URL` +
+ *     `<PREFIX>KV_REST_API_TOKEN`, where PREFIX is the connection name (possibly empty).
+ * Prefix-agnostic so a reconnect under a different connection name keeps working. Uses the
+ * write token (`…_TOKEN`), never the read-only one — the limiter increments counters.
+ * Exported for unit testing.
+ */
+export function resolveRedisRest(): { url?: string; token?: string } {
+  const explicitUrl = readEnv("UPSTASH_REDIS_REST_URL");
+  const explicitToken = readEnv("UPSTASH_REDIS_REST_TOKEN");
+  if (explicitUrl && explicitToken) return { url: explicitUrl, token: explicitToken };
+
+  const urlKey = Object.keys(process.env).find(
+    (key) => key.endsWith(KV_URL_SUFFIX) && process.env[key],
+  );
+  if (!urlKey) return {};
+  const prefix = urlKey.slice(0, urlKey.length - KV_URL_SUFFIX.length);
+  return { url: process.env[urlKey], token: readEnv(`${prefix}KV_REST_API_TOKEN`) };
+}
+
 function getContactLimiter(): Ratelimit | null {
   if (cachedLimiter !== undefined) return cachedLimiter;
 
-  // Accept either naming: the explicit UPSTASH_* vars (manual setup) or the KV_* vars the Vercel
-  // Marketplace Upstash integration injects — same Redis, different convention.
-  const url = readEnv("UPSTASH_REDIS_REST_URL", "KV_REST_API_URL");
-  const token = readEnv("UPSTASH_REDIS_REST_TOKEN", "KV_REST_API_TOKEN");
+  const { url, token } = resolveRedisRest();
   if (!url || !token) {
     console.warn(
       "[rate-limit] Upstash not configured — contact rate limiting disabled (dev only).",
