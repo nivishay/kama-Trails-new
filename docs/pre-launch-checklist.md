@@ -388,10 +388,20 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
   (`GoogleTagManager` + `src/lib/analytics/gtm.ts`), and `/checkout/success` pushes a
   `booking_confirmed` dataLayer event (transaction_id = access token, value, currency ILS)
   for the Ads conversion — see `booking-status-poller.tsx`._
-  - [ ] **In GTM (needs Stav's login):** re-point the `AW-10815899598` conversion trigger to
-    the `booking_confirmed` event (no new conversion action), and confirm whether a GA4 tag
-    already lives inside the container (it isn't in page source — may be GTM-managed or absent;
-    add a GA4 tag in GTM if Stav wants analytics).
+  - _2026-12-15: audited Stav's actual Google Ads conversion actions (screenshot). Five exist;
+    **three are website-driven and all GA4-sourced**: `(web) click tel`, `(web) WhatsApp`,
+    `(web) lead form` (the other two — Calls-from-ads, Android-installs — are not website
+    events). **Wired the code side for all three**: `tel_click` (public phone links),
+    `whatsapp_click` (float + social icon), `lead_form_submit` (contact-form success), each
+    consent-gated via `src/components/analytics/conversion-link.tsx` + `pushConversionEvent`
+    (`src/lib/analytics/gtm.ts`). 6 new tests; build/tsc/lint/162 tests clean. Full GTM mapping
+    for Stav is in `docs/go-live-runbook.md` §G._
+  - [ ] **In GTM (needs Stav's login):** confirm a GA4 config/Google tag fires in the container
+    (dependency for the GA4-sourced conversions 3–5), then create a Custom-Event trigger + GA4
+    event tag for each of the 4 dataLayer events (`booking_confirmed`, `tel_click`,
+    `whatsapp_click`, `lead_form_submit`). ⚠️ **No paid-booking conversion exists in the account**
+    — recommend Stav create one for `booking_confirmed` (the booking is the most valuable signal
+    and is already wired in code with no receiver). See `docs/go-live-runbook.md` §G.
   - [ ] Update `src/content/legal/privacy.md` to match reality (GTM + Google Ads; drop the
     stale Meta-Pixel / GA claims) before launch.
 - [ ] **Custom 404 page** in Hebrew RTL. _Done (2026-12-04): `src/app/not-found.tsx`

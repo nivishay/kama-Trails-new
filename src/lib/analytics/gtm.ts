@@ -23,6 +23,23 @@ export function pushToDataLayer(event: DataLayerEvent): void {
   window.dataLayer.push(event);
 }
 
+/**
+ * The simple (valueless) micro-conversion events Stav's Google Ads account tracks
+ * as GA4 key events — a phone-link tap, a WhatsApp-link tap, and a contact-form
+ * submit. Each name is the `event` a GTM Custom-Event trigger listens for; the
+ * trigger fires the matching GA4 event tag, which Ads imports as the conversion.
+ * (The paid-booking conversion is richer — see `trackBookingConfirmed` below.)
+ */
+export type ConversionEventName =
+  | "tel_click"
+  | "whatsapp_click"
+  | "lead_form_submit";
+
+/** Fire a simple micro-conversion event. Callers must check consent first. */
+export function pushConversionEvent(name: ConversionEventName): void {
+  pushToDataLayer({ event: name });
+}
+
 export interface BookingConfirmedEvent {
   /** Stable id (the booking access token) so GTM/Ads de-duplicates the conversion. */
   transactionId: string;

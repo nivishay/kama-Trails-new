@@ -3,6 +3,7 @@ import { Mail, MapPin, Phone } from "lucide-react";
 import { PageHero } from "@/components/layout/page-hero";
 import { PhotoGallerySection } from "@/components/content/photo-gallery-section";
 import { SocialLinks } from "@/components/layout/social-links";
+import { ConversionLink } from "@/components/analytics/conversion-link";
 import { tripPhotosPublicUrl } from "@/lib/catalog/trail-image";
 import { CONTACT_HERO, TESTIMONIALS_PHOTOS } from "@/lib/content/photos";
 import { CONTACT } from "@/lib/site";
@@ -26,9 +27,13 @@ export default function ContactPage() {
         <ul className="space-y-4 text-ink">
           <li className="flex items-center gap-3">
             <Phone className="size-5 text-primary" />
-            <a href={CONTACT.phoneHref} className="hover:text-primary">
+            <ConversionLink
+              event="tel_click"
+              href={CONTACT.phoneHref}
+              className="hover:text-primary"
+            >
               {CONTACT.phone}
-            </a>
+            </ConversionLink>
           </li>
           <li className="flex items-center gap-3">
             <Mail className="size-5 text-primary" />

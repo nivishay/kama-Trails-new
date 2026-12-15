@@ -88,24 +88,62 @@ only for **Google Ads conversion measurement + smart bidding**. Ads keep running
 it — only the "which click produced a booking" signal is missing until it's wired. Safe to
 do any time: before cutover, right after, or even after the account transfer.
 
-**Done in code — nothing more to build:**
+**Stav's existing Google Ads conversion actions (from the 2026-12-15 screenshot).** Five
+conversion actions exist in the account; only **three are website-driven** and all three are
+**GA4-sourced** ("אתר אינטרנט Google Analytics (GA4)"), not direct gtag/Ads tags:
+
+| # | Conversion action | Source | Website-driven? | Code event now wired |
+|---|---|---|---|---|
+| 1 | Calls from ads | Call from ads | ❌ no — Ads call-extension native | — (nothing to wire) |
+| 2 | Android installs (all other apps) | Google Play | ❌ no — app install, no app | — (nothing to wire) |
+| 3 | kamatrails.co.il (web) click tel | **GA4** | ✅ phone-link tap | `tel_click` |
+| 4 | kamatrails.co.il (web) WhatsApp | **GA4** | ✅ WhatsApp-link tap | `whatsapp_click` |
+| 5 | kamatrails.co.il (web) lead form | **GA4** | ✅ contact-form submit | `lead_form_submit` |
+
+**Done in code — nothing more to build (2026-12-15):**
 - The app loads container **`GTM-N3C4822`**, consent-gated (only after "לאשר הכול").
 - `/checkout/success` pushes a **`booking_confirmed`** dataLayer event with `transaction_id`
   (the booking access token), `value`, and `currency: ILS`
   (`src/lib/analytics/gtm.ts`, `src/app/checkout/success/booking-status-poller.tsx`).
-- **Scope decided (2026-12-08):** we track the **paid booking** as the conversion. **No**
-  contact-form / `generate_lead` event — deliberately not added.
+- The three GA4 web micro-conversions now push dataLayer events, each consent-gated via the
+  reusable `ConversionLink` island / a consent check (`src/components/analytics/conversion-link.tsx`,
+  `src/lib/analytics/gtm.ts` → `pushConversionEvent`):
+  - **`tel_click`** — every public phone link (footer + `/contact`).
+  - **`whatsapp_click`** — the floating WhatsApp-group button + the WhatsApp social icon.
+  - **`lead_form_submit`** — fired once when the `/contact` form submit succeeds server-side.
+- **Scope note (updated 2026-12-15):** the earlier "no contact-form event" decision is
+  **reversed** — Stav's account has a live GA4 **lead-form** conversion, so we now fire
+  `lead_form_submit` to feed it.
 
-**Stav's GTM step (~2 min, at `tagmanager.google.com` → container `GTM-N3C4822`):**
-- [ ] Create a **trigger**: type *Custom Event*, event name = `booking_confirmed`.
-- [ ] Attach the **existing Google Ads conversion tag** (`AW-10815899598`) to that trigger.
-  The conversion **label is already baked into the container**, so there's no need to open
-  Google Ads — just reuse the tag. *(The old Elementor form-submit trigger won't fire on the
-  new React checkout — that's exactly why we hook the `booking_confirmed` event instead.)*
-- [ ] (Optional) map `value` / `currency` / `transaction_id` from dataLayer variables so the
-  conversion records the amount and de-duplicates on a page refresh.
-- [ ] **Preview** → run a test booking → confirm the event fires and the conversion tag
-  triggers → **Publish** the container version.
+**⚠️ Two dependencies these GA4 conversions rely on (Stav's GTM/GA4 login):**
+1. **GA4 must load on the new site.** Because conversions 3–5 are GA4-sourced, a **GA4
+   Configuration / Google tag must fire inside `GTM-N3C4822`**. It almost certainly already
+   does (GA4 runs on the old site and these conversions have live values), and loading the
+   same container on the new app carries it over — but **confirm it in GTM** (the `G-` id was
+   not visible in page source; it's GTM-managed). Without GA4 loading, pushing our dataLayer
+   events does nothing.
+2. **Our dataLayer events must be mapped to GA4 events.** Pushing `tel_click` etc. is
+   necessary but not sufficient — GTM has to turn each into a GA4 event that the conversion
+   imports.
+
+**Stav's GTM steps (~10 min, at `tagmanager.google.com` → container `GTM-N3C4822`):**
+- [ ] Confirm a **GA4 Configuration / Google tag** exists and fires on all pages (dependency #1).
+- [ ] For each of the 4 dataLayer events (`booking_confirmed`, `tel_click`, `whatsapp_click`,
+  `lead_form_submit`): create a **Custom Event trigger** with that exact event name, and a
+  **GA4 Event tag** that fires on it — name the GA4 event so it matches the key event each
+  existing conversion imports (the GA4 event name is set in the tag, so it need not equal our
+  dataLayer name). The old Elementor form-submit / auto-click triggers won't fire on the new
+  React site — that's why we push explicit events instead.
+- [ ] For **`booking_confirmed`**: also map `value` / `currency` / `transaction_id` from
+  dataLayer variables so the booking records the amount and de-duplicates on a page refresh.
+- [ ] **Preview** → tap a phone link, the WhatsApp button, submit the contact form, and run a
+  test booking → confirm each event fires and reaches GA4/Ads → **Publish** the container.
+
+**⚠️ Gap worth flagging:** Stav's five conversion actions include **no paid-booking / purchase
+conversion** — yet the booking is the most valuable signal and `booking_confirmed` is already
+wired in code with no receiver. Recommend Stav **create a new GA4 key event + Ads conversion**
+for `booking_confirmed` (web, value = booking amount) so paid bookings are counted and smart
+bidding can optimize toward revenue, not just lead-form/phone taps.
 
 **Transfer caveat:** keep the **same `GTM-N3C4822` container** through the handover — add Stav
 as admin / transfer ownership; do **not** delete-and-recreate it. The ID is hardcoded in the
