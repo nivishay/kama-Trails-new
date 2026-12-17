@@ -1,9 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { TouchEvent } from "react";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { trailImageUrl } from "@/lib/catalog/trail-image";
+import { rtlSwipeStep } from "@/lib/gestures/swipe";
+import type { TouchPoint } from "@/lib/gestures/swipe";
 import { cn } from "@/lib/utils";
 
 interface TrailGalleryProps {
@@ -16,11 +19,43 @@ interface TrailGalleryProps {
 const AUTO_ADVANCE_MS = 5000;
 
 /**
+ * Touch handlers that step a carousel on a horizontal swipe. Vertical drags are
+ * left alone (the container also sets `touch-action: pan-y`), so scrolling the
+ * page past the gallery on a phone never changes the photo.
+ */
+function useSwipe(onNext: () => void, onPrev: () => void) {
+  const startRef = useRef<TouchPoint | null>(null);
+
+  const onTouchStart = useCallback((event: TouchEvent) => {
+    const touch = event.touches[0];
+    startRef.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+  }, []);
+
+  const onTouchEnd = useCallback(
+    (event: TouchEvent) => {
+      const start = startRef.current;
+      const touch = event.changedTouches[0];
+      startRef.current = null;
+      if (!start || !touch) return;
+
+      const step = rtlSwipeStep(start, { x: touch.clientX, y: touch.clientY });
+      if (step === "next") onNext();
+      else if (step === "prev") onPrev();
+    },
+    [onNext, onPrev],
+  );
+
+  return { onTouchStart, onTouchEnd };
+}
+
+/**
  * Trail photo gallery: a large one-photo-at-a-time carousel that auto-advances,
  * with prev/next arrows and a thumbnail strip for jumping. Clicking the main
- * photo opens a full-screen lightbox. RTL-aware — the left arrow advances and
- * the right arrow goes back, matching the page's right-to-left reading
- * direction. Renders nothing when the trail has no resolvable images.
+ * photo opens a full-screen lightbox. On phones the photo also follows a swipe,
+ * and the first touch stops auto-advance so it doesn't jump mid-look.
+ * RTL-aware — the left arrow advances and the right arrow goes back, matching
+ * the page's right-to-left reading direction. Renders nothing when the trail
+ * has no resolvable images.
  */
 export function TrailGallery({ images, trailName }: TrailGalleryProps) {
   const urls = images
@@ -40,6 +75,7 @@ export function TrailGallery({ images, trailName }: TrailGalleryProps) {
   const showPrev = useCallback(() => goTo(current - 1), [goTo, current]);
   const openLightbox = useCallback(() => setLightboxOpen(true), []);
   const closeLightbox = useCallback(() => setLightboxOpen(false), []);
+  const swipe = useSwipe(showNext, showPrev);
 
   // Auto-advance the carousel, pausing while the pointer hovers it or the
   // lightbox is open so the viewer stays in control.
@@ -76,9 +112,16 @@ export function TrailGallery({ images, trailName }: TrailGalleryProps) {
       <h2 className="mb-3 text-xl font-bold text-ink">גלריה</h2>
 
       <div
-        className="relative aspect-[3/2] w-full overflow-hidden rounded-xl bg-muted"
+        className="relative aspect-[3/2] w-full touch-pan-y overflow-hidden rounded-xl bg-muted"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
+        onTouchStart={(event) => {
+          // Touch has no "mouse leave", so once a visitor touches the gallery
+          // we hand them control for good instead of resuming auto-advance.
+          setPaused(true);
+          swipe.onTouchStart(event);
+        }}
+        onTouchEnd={swipe.onTouchEnd}
       >
         <button
           type="button"
@@ -123,9 +166,9 @@ export function TrailGallery({ images, trailName }: TrailGalleryProps) {
       </div>
 
       {count > 1 && (
-        <ul className="mt-3 flex gap-2 overflow-x-auto pb-1">
+        <ul className="mt-3 flex snap-x gap-2 overflow-x-auto overscroll-x-contain p-1">
           {urls.map((url, index) => (
-            <li key={url} className="shrink-0">
+            <li key={url} className="shrink-0 snap-start">
               <button
                 type="button"
                 onClick={() => goTo(index)}
@@ -197,7 +240,9 @@ export function TrailGallery({ images, trailName }: TrailGalleryProps) {
 
           <div
             onClick={(event) => event.stopPropagation()}
-            className="relative h-full max-h-[85vh] w-full max-w-5xl"
+            onTouchStart={swipe.onTouchStart}
+            onTouchEnd={swipe.onTouchEnd}
+            className="relative h-full max-h-[85vh] w-full max-w-5xl touch-pan-y"
           >
             <Image
               src={urls[current]}
