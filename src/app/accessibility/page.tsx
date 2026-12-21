@@ -9,7 +9,10 @@ const MARKDOWN = readFileSync(
   "utf8",
 );
 
-export const metadata: Metadata = { title: "הצהרת נגישות" };
+export const metadata: Metadata = {
+  title: "הצהרת נגישות",
+  alternates: { canonical: "/accessibility" },
+};
 
 export default function AccessibilityPage() {
   return (

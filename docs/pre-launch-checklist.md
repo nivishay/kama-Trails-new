@@ -19,13 +19,23 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
 
 ## Booking & reservations correctness
 
-- [ ] **Add `revalidatePath("/trails")` + `revalidatePath("/trails/[slug]")` on
+- [~] **Add `revalidatePath("/trails")` + `revalidatePath("/trails/[slug]")` on
   booking events** when booking goes live. The catalog is ISR-cached with
   `revalidate = 60` (see `src/app/trails/page.tsx`, `src/app/trails/[slug]/page.tsx`),
   so without on-demand revalidation a filled/cancelled departure can look stale for
   up to 60s. Overbooking is already impossible (the reservation path re-checks the DB
   at booking time) — this is a freshness/UX item, not a safety one.
   _Deferred in PR: ISR caching for the trails catalog._
+  - _2026-12-08: the **admin-edit** side of this is now done. The homepage (`src/app/page.tsx`)
+    was fully static (no `revalidate`) and `revalidateTrail` only busted `/trails` +
+    `/trails/[slug]`, so an admin price edit never reached the homepage's featured cards (Stav
+    reported a stuck ₪330). Fixed: homepage is now ISR (`revalidate = 60`), trail edits also
+    `revalidatePath("/")`, and `departures/actions.ts` now calls a `revalidatePublicCatalog()`
+    helper (`/`, `/trails`, `/trails/[slug]`) on create/update/status-toggle/cancel. Verified:
+    `/` now has `initialRevalidateSeconds = 60` in the prerender manifest; build/tsc/lint clean._
+  - _Still open: revalidation on **customer booking-confirm** events (the webhook/confirm path in
+    `record_payment_and_confirm` → availability/free-spots freshness), which the admin-edit fix
+    does not cover._
 - [x] Fix the hardcoded `15 minutes` hold in `book_trip` to the `HOLD_MINUTES` constant
   (`= Cardcom session + buffer`, strictly greater — DECISIONS #44). _Done: `book_trip` now
   uses `HOLD_MINUTES = 40` (migration `20260813120000_cardcom_payment_confirm.sql`)._ The
@@ -172,21 +182,25 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
 
 ## Cookie consent & accessibility widget (feat/accessibility-cookie-widgets)
 
-- [ ] **Gate tracking scripts on cookie consent.** The banner
-  (`src/components/layout/cookie-consent.tsx`) today loads no analytics/marketing
-  scripts, so "לאשר הכול" and "הכרחי בלבד" currently behave the same (both just store
-  the choice in `localStorage["kama-cookie-consent"]`). When analytics/pixels are added,
-  load them only when the stored value is `accepted`, and honour "necessary only".
+- [x] **Gate tracking scripts on cookie consent.** _Done (2026-12-08): tracking is now
+  opt-in / blocking. `src/lib/analytics/consent.ts` is the single source of truth for the
+  `localStorage["kama-cookie-consent"]` choice + a same-tab change event; the banner
+  (`cookie-consent.tsx`) writes via `writeConsent`, and `GoogleTagManager`
+  (`src/components/analytics/google-tag-manager.tsx`) injects GTM **only** when the stored
+  value is `accepted` — "הכרחי בלבד" and "no choice yet" load nothing. Verified: `GTM-N3C4822`
+  appears 0× in the prerendered static HTML (client-injected post-consent only)._
 - [ ] **Legal review of accessibility compliance (IS 5568 / תקנות נגישות).** The
   self-built toolbar (`src/components/accessibility/accessibility-widget.tsx`:
   font-size, invert, grayscale, highlight-links, readable-font) plus the existing
   `/accessibility` statement should be reviewed to confirm it meets the required
   standard before cutover — or swap in a certified widget if legal needs one.
 
-## WhatsApp / automations (DECISIONS #57)
+## ~~WhatsApp / automations (DECISIONS #57)~~ — DROPPED (2026-12-04)
 
-- [ ] **Meta-approved WhatsApp templates** for every transactional message before launch (Niv drafts,
-  Stav finalizes wording) + sender-number approval + API access route chosen.
+> **Scratched by the client (2026-12-04):** WhatsApp / Meta automations are no longer in
+> scope for launch. Transactional WhatsApp templates + sender-number/API approval are not
+> required for the domain cutover. (The leads-capture WhatsApp auto-reply items under
+> "Leads capture & WhatsApp" are likewise not launch-blocking — revisit only if re-scoped.)
 
 ## Cardcom payment provider (DECISIONS #34–#40)
 
@@ -309,15 +323,24 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
 
 ## SEO & domain cutover (FINAL phase — see DECISIONS #3, #28)
 
-- [ ] URL structure mirrors the old site or a 1:1 redirect map is in place
+- [x] URL structure mirrors the old site or a 1:1 redirect map is in place
   (`meetings_docs/scrape_old.txt`) — no lost link equity on cutover.
-  - [ ] Redirect the old Hebrew legal slugs to the new ASCII routes:
-    `/מדיניות-פרטיות/` → `/privacy`, `/נגישות/` → `/accessibility`
-    (pages added in `src/app/privacy/`, `src/app/accessibility/`).
-  - [ ] **Redirect every old trail URL to its new `/trails/<slug>` route.** All 15
+  _Done (2026-12-04): full old→new 301/308 map in `next.config.ts` (`OLD_URL_REDIRECTS`),
+  covering all 15 trail pages + the marketing/info/taxonomy pages. Hebrew sources are
+  `encodeURI`-encoded so they match Next's encoded pathname; verified live against a
+  production build (`next start`) — e.g. `/אודות/` and `/מצוק-דלתון/` resolve 308→200 at
+  `/about` and `/trails/mitzpe-dalton`. **Note:** the old site served a single combined
+  policy page `/עמוד-מדיניות/` (→ `/privacy`); there is **no** old `/מדיניות-פרטיות/` or
+  `/נגישות/` URL to redirect (those are new routes), so the earlier assumption here was
+  corrected against the actual scrape._
+  - [x] Redirect the old combined policy slug to the new legal route:
+    `/עמוד-מדיניות/` → `/privacy` (the cookie banner's "לקריאה" link). No old
+    `/נגישות/` existed — `/accessibility` is a new page, nothing to redirect.
+  - [x] **Redirect every old trail URL to its new `/trails/<slug>` route.** All 15
     old-site trails now exist as `trails` rows (migration
     `supabase/migrations/20261010120000_seed_remaining_old_site_trails.sql`); the
-    new ASCII slugs differ from the old Hebrew URLs, so each needs a 1:1 redirect:
+    new ASCII slugs differ from the old Hebrew URLs, so each needs a 1:1 redirect
+    _(all 15 now in `OLD_URL_REDIRECTS`, verified)_:
     - `/מצוק-דלתון/` → `/trails/mitzpe-dalton`
     - `/מערת-קשת/` → `/trails/keshet-cave`
     - `/סנפלינג-וטיפוס-במחצבות-קדומים/` → `/trails/kedumim-quarry`
@@ -337,15 +360,65 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
     per trail before launch (set in the admin "מסלולים" editor, `/admin/trails`).
     The booking charge comes from each departure's own price, but the catalog
     default should still be correct.
-- [ ] `sitemap.xml` + `robots.txt` generated and correct.
-- [ ] Per-page metadata (title/description) and canonical URLs on every public route.
+- [x] `sitemap.xml` + `robots.txt` generated and correct. _Done (2026-12-04):
+  `src/app/sitemap.ts` (static marketing/legal routes + every trail slug from
+  `getTrails()`) and `src/app/robots.ts` (allow all, disallow `/admin` `/checkout`
+  `/api`, points at the sitemap + sets `host`). Both build as `○ Static` and serve
+  correctly. URLs resolve from `getSiteUrl()`, so they emit the live origin once
+  `NEXT_PUBLIC_SITE_URL=https://kamatrails.co.il` is set in prod (today they show the
+  configured dev origin — expected)._
+- [x] Per-page metadata (title/description) and canonical URLs on every public route.
+  _Done (2026-12-04): `metadataBase` + default OG added in `src/app/layout.tsx` (from
+  `getSiteUrl()`); per-page `alternates.canonical` on `/`, `/trails`, `/trails/[slug]`,
+  `/about`, `/testimonials`, `/rope-park`, `/course`, `/contact`, `/privacy`,
+  `/accessibility`, `/cancellation-policy`. The root canonical was deliberately NOT set
+  (it would be inherited by all children → every page canonical-ing to `/`)._
+- [x] **JSON-LD structured data** (parity with the old Yoast schema + better).
+  _Done (2026-12-08): `src/lib/seo/structured-data.ts` + `<JsonLd>` render Organization +
+  WebSite sitewide (`layout.tsx`) and per-trail Product+Offer (starting price) + BreadcrumbList
+  (`trails/[slug]/page.tsx`). Verified present in prerendered HTML. The old site had only basic
+  Yoast WebPage schema; this adds entity + price data. Trail is modelled as Product+Offer for
+  the price rich result — revisit as TouristTrip/Event per departure if an SEO review prefers._
 - [ ] Trail images have alt text (`trail_images` + alt, DECISIONS #28).
+- [~] **Conversion / analytics tracking tags** (flagged 2026-12-04; code built 2026-12-08).
+  _Audited the LIVE site 2026-12-08: it loads exactly **GTM `GTM-N3C4822`** + **Google Ads
+  conversion `AW-10815899598`** (via gtag). **No GA4 `G-`, no Meta Pixel `fbq`** in the page
+  source (the `privacy.md` Meta-Pixel text is legacy/inaccurate — there is no pixel)._
+  _Built (2026-12-08): the same `GTM-N3C4822` container now loads in the app, consent-gated
+  (`GoogleTagManager` + `src/lib/analytics/gtm.ts`), and `/checkout/success` pushes a
+  `booking_confirmed` dataLayer event (transaction_id = access token, value, currency ILS)
+  for the Ads conversion — see `booking-status-poller.tsx`._
+  - _2026-12-15: audited Stav's actual Google Ads conversion actions (screenshot). Five exist;
+    **three are website-driven and all GA4-sourced**: `(web) click tel`, `(web) WhatsApp`,
+    `(web) lead form` (the other two — Calls-from-ads, Android-installs — are not website
+    events). **Wired the code side for all three**: `tel_click` (public phone links),
+    `whatsapp_click` (float + social icon), `lead_form_submit` (contact-form success), each
+    consent-gated via `src/components/analytics/conversion-link.tsx` + `pushConversionEvent`
+    (`src/lib/analytics/gtm.ts`). 6 new tests; build/tsc/lint/162 tests clean. Full GTM mapping
+    for Stav is in `docs/go-live-runbook.md` §G._
+  - [ ] **In GTM (needs Stav's login):** confirm a GA4 config/Google tag fires in the container
+    (dependency for the GA4-sourced conversions 3–5), then create a Custom-Event trigger + GA4
+    event tag for each of the 4 dataLayer events (`booking_confirmed`, `tel_click`,
+    `whatsapp_click`, `lead_form_submit`). ⚠️ **No paid-booking conversion exists in the account**
+    — recommend Stav create one for `booking_confirmed` (the booking is the most valuable signal
+    and is already wired in code with no receiver). See `docs/go-live-runbook.md` §G.
+  - [ ] Update `src/content/legal/privacy.md` to match reality (GTM + Google Ads; drop the
+    stale Meta-Pixel / GA claims) before launch.
+- [ ] **Custom 404 page** in Hebrew RTL. _Done (2026-12-04): `src/app/not-found.tsx`
+  (noindex, links back to home + catalogue); builds as `○ Static /_not-found`._
 - [ ] Redirects verified for every old URL before DNS cutover to `kamatrails.co.il`.
+  _Core map verified against a local production build (2026-12-04); re-verify on the
+  live deployment after DNS cutover._
 
 ## Performance
 
-- [ ] Confirm all public routes are static/ISR (not `ƒ` dynamic) in `next build`
+- [x] Confirm all public routes are static/ISR (not `ƒ` dynamic) in `next build`
   output — dynamic renders on public pages are almost always a caching bug.
+  _Verified (2026-12-04): `/`, `/about`, `/accessibility`, `/cancellation-policy`,
+  `/contact`, `/course`, `/privacy`, `/rope-park`, `/testimonials`, `/robots.txt`,
+  `/sitemap.xml` all build `○ Static`; `/trails` is ISR (1m), `/trails/[slug]` SSG.
+  Only `/admin/*`, `/checkout/*`, `/api/*` are `ƒ` dynamic — correct (private, and
+  disallowed in robots.txt). Re-check after any public-page change._
 - [ ] Review `next.config.ts` `images.deviceSizes` — defaults generate variants up to
   3840px for source images that are ~768px wide (wasted bytes). Cap to sensible sizes.
 
@@ -375,6 +448,12 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
   (`isProductionDeployment()`, `src/lib/env/deployment.ts`) so a missing key surfaces as a visibly
   broken contact form instead of an open gate. **Still must set the prod keys** (see Leads section) —
   the fail-closed is a backstop, not a substitute.
+  - _2026-12-15 (UPDATED): **Turnstile is now OPTIONAL** — `verifyTurnstile` fails **open** (allows)
+    when `TURNSTILE_SECRET_KEY` is unset, in all environments. The contact form at launch is protected
+    by the **honeypot + the Upstash per-IP rate limit** (which is now configured via the Vercel Upstash
+    integration; `resolveRedisRest` reads its prefixed `*_KV_REST_API_URL/_TOKEN` vars). Turnstile
+    auto-re-enables the moment both keys are set — recommended to add post-launch for stronger bot
+    protection. The rate-limiter still fails **closed** in production when Upstash is unset._
 - [x] **Double-cancel double-refund race fixed** (QA sweep 2026-10-09). `cancel-booking.ts` used to
   `provider.refund()` *before* flipping the row, so two near-simultaneous admin cancels both refunded
   at Cardcom while the ledger showed one. Reworked into a two-phase flow
@@ -450,5 +529,7 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
 
 - [ ] Error monitoring / logging wired for production.
 - [ ] DB backups configured and a restore tested.
-- [ ] Custom 404 / error pages in Hebrew RTL.
+- [x] Custom 404 page in Hebrew RTL. _Done (2026-12-04): `src/app/not-found.tsx`
+  (noindex). Still open: a custom `error.tsx` / `global-error.tsx` boundary in Hebrew RTL
+  for runtime render errors — nice-to-have, not launch-blocking._
 - [ ] Analytics installed (as decided).

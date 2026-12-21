@@ -48,6 +48,11 @@ export function utcIsoToIsraelWallTime(iso: string | null | undefined): string {
   return `${get("year")}-${get("month")}-${get("day")}T${hour}:${get("minute")}`;
 }
 
+/** The Israel-local calendar date ("YYYY-MM-DD") of a UTC ISO instant. */
+export function israelCalendarDate(iso: string): string {
+  return utcIsoToIsraelWallTime(iso).slice(0, 10);
+}
+
 /** The Asia/Jerusalem UTC offset (ms) in effect at a given instant. */
 function israelOffsetMs(instant: Date): number {
   const inTz = new Date(instant.toLocaleString("en-US", { timeZone: ISRAEL_TIME_ZONE }));

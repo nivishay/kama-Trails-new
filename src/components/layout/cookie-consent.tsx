@@ -5,23 +5,19 @@ import Link from "next/link";
 import { Cookie } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useIsClient } from "@/lib/use-is-client";
+import {
+  type ConsentChoice,
+  readConsent,
+  writeConsent,
+} from "@/lib/analytics/consent";
 
 /**
- * Cookie notice (replaces the WordPress cookie plugin from the old site). The
- * choice is remembered in localStorage so the banner shows only until the
- * visitor responds. We load no tracking scripts yet, so this is an informational
- * notice; when analytics/marketing cookies are added, gate them on "accepted".
+ * Cookie banner (replaces the WordPress cookie plugin from the old site). The
+ * choice is remembered in localStorage so the banner shows only until the visitor
+ * responds. Tracking is opt-in: "לאשר הכול" loads Google Tag Manager; "הכרחי
+ * בלבד" loads nothing. Writing the choice (`writeConsent`) notifies the GTM
+ * loader so it can start immediately without a reload.
  */
-
-const STORAGE_KEY = "kama-cookie-consent";
-
-function hasStoredChoice(): boolean {
-  try {
-    return localStorage.getItem(STORAGE_KEY) !== null;
-  } catch {
-    return false;
-  }
-}
 
 export function CookieConsent() {
   const isClient = useIsClient();
@@ -29,14 +25,10 @@ export function CookieConsent() {
   // Lazy init records whether a choice was already stored. On the server
   // localStorage is absent, so this is false there; the banner stays hidden
   // until `isClient` flips true after hydration, avoiding any mismatch.
-  const [alreadyChosen] = useState(hasStoredChoice);
+  const [alreadyChosen] = useState(() => readConsent() !== null);
 
-  const respond = (choice: "accepted" | "necessary") => {
-    try {
-      localStorage.setItem(STORAGE_KEY, choice);
-    } catch {
-      // Storage unavailable — just dismiss for this session.
-    }
+  const respond = (choice: ConsentChoice) => {
+    writeConsent(choice);
     setDismissed(true);
   };
 

@@ -4,6 +4,8 @@
 // cancel (2a) and the whole-departure cancel (2b). Money movement (Cardcom refund, ledger row)
 // lives elsewhere — this only decides *how much*.
 
+import { israelCalendarDate } from "@/lib/format/timezone";
+
 /** Who initiated the cancel — determines whether the fee tiers apply at all (#58). */
 export type CancellationReason = "customer_request" | "departure_cancelled";
 
@@ -64,6 +66,27 @@ function toUtcMidnight(iso: string): number {
 export function daysUntilDeparture(departureDate: string, now: Date = new Date()): number {
   const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.round((toUtcMidnight(departureDate) - todayUtc) / MS_PER_DAY);
+}
+
+/**
+ * Whether a refund can't be processed right now because it's a PARTIAL refund on an un-settled
+ * same-day charge. Card networks decline a credit until the charge settles (overnight), and a
+ * void can't return a partial amount (it would also hand back the kept fee) — so the admin must
+ * retry the cancellation tomorrow once it settles. A FULL refund is never blocked here: it falls
+ * back to a same-day void. Un-paid bookings (refundAmount 0) aren't blocked either.
+ */
+export function isSameDayPartialRefundBlocked(
+  charge: Pick<CancellationCharge, "refundAmount" | "totalFee">,
+  chargeCreatedAtIso: string,
+  now: Date = new Date(),
+): boolean {
+  if (!(charge.refundAmount > 0) || charge.totalFee <= 0) {
+    return false; // full refund (void-able same-day) or nothing to refund
+  }
+  return (
+    israelCalendarDate(chargeCreatedAtIso) ===
+    israelCalendarDate(now.toISOString())
+  );
 }
 
 /** The customer-cancellation fee, as a percent of the amount paid, this many days before departure. */

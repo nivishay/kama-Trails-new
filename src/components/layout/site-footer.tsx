@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { MapPin, Mail, Phone } from "lucide-react";
 import { CONTACT, NAV_LINKS, SITE_NAME } from "@/lib/site";
+import { ConversionLink } from "@/components/analytics/conversion-link";
 import { SocialLinks } from "./social-links";
 
 const SITEMAP_LINKS = NAV_LINKS.filter((link) =>
@@ -18,9 +19,13 @@ export function SiteFooter() {
           <ul className="space-y-2.5 text-sm text-ink-muted">
             <li className="flex items-center gap-2">
               <Phone className="size-4 shrink-0 text-primary" />
-              <a href={CONTACT.phoneHref} className="hover:text-ink-foreground">
+              <ConversionLink
+                event="tel_click"
+                href={CONTACT.phoneHref}
+                className="hover:text-ink-foreground"
+              >
                 {CONTACT.phone}
-              </a>
+              </ConversionLink>
             </li>
             <li className="flex items-center gap-2">
               <Mail className="size-4 shrink-0 text-primary" />

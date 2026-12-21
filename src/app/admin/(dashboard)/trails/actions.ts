@@ -28,6 +28,7 @@ function translateWriteError(message: string): string {
 /** Revalidate both the admin list and the public pages a trail change affects. */
 function revalidateTrail(slug: string): void {
   revalidatePath(TRAILS_PATH);
+  revalidatePath("/"); // homepage lists featured trails with their price
   revalidatePath("/trails");
   revalidatePath(`/trails/${slug}`);
 }

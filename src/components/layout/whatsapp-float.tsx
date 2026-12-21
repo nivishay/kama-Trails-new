@@ -1,4 +1,5 @@
 import { WhatsappIcon } from "@/components/icons";
+import { ConversionLink } from "@/components/analytics/conversion-link";
 import { WHATSAPP_GROUP_URL } from "@/lib/site";
 
 /**
@@ -8,7 +9,8 @@ import { WHATSAPP_GROUP_URL } from "@/lib/site";
  */
 export function WhatsappFloat() {
   return (
-    <a
+    <ConversionLink
+      event="whatsapp_click"
       href={WHATSAPP_GROUP_URL}
       target="_blank"
       rel="noopener noreferrer"
@@ -16,6 +18,6 @@ export function WhatsappFloat() {
     >
       <WhatsappIcon className="size-6" />
       <span className="hidden sm:inline">הצטרפו לקבוצת הוואטסאפ</span>
-    </a>
+    </ConversionLink>
   );
 }

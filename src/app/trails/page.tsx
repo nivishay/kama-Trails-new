@@ -19,6 +19,7 @@ export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "הטיולים שלנו",
+  alternates: { canonical: "/trails" },
   description:
     "קטלוג מסלולי הסנפלינג של שבילי קמה — בחרו טיול, בדקו תאריכים זמינים והירשמו אונליין.",
 };

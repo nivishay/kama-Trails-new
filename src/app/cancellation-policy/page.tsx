@@ -9,7 +9,10 @@ const MARKDOWN = readFileSync(
   "utf8",
 );
 
-export const metadata: Metadata = { title: "מדיניות ביטולים" };
+export const metadata: Metadata = {
+  title: "מדיניות ביטולים",
+  alternates: { canonical: "/cancellation-policy" },
+};
 
 export default function CancellationPolicyPage() {
   return (

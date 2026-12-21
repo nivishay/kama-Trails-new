@@ -1,8 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { TurnstileWidget } from "@/components/security/turnstile-widget";
+import { hasAnalyticsConsent } from "@/lib/analytics/consent";
+import { pushConversionEvent } from "@/lib/analytics/gtm";
 import { submitContactForm, type ContactFormState } from "./actions";
 
 const INITIAL: ContactFormState = {};
@@ -15,6 +17,17 @@ export function ContactForm() {
     submitContactForm,
     INITIAL,
   );
+
+  // Fire the lead-form conversion once the server confirms the lead landed, and
+  // only if the visitor accepted marketing cookies (same gate as the booking
+  // conversion). The ref keeps a re-render from double-counting.
+  const conversionSent = useRef(false);
+  useEffect(() => {
+    if (!state.ok || conversionSent.current) return;
+    if (!hasAnalyticsConsent()) return;
+    pushConversionEvent("lead_form_submit");
+    conversionSent.current = true;
+  }, [state.ok]);
 
   if (state.ok) {
     return (

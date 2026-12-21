@@ -16,6 +16,11 @@ import { trailImageUrl } from "@/lib/catalog/trail-image";
 import { TrailQuickFacts } from "@/components/catalog/trail-quick-facts";
 import { TrailGallery } from "@/components/catalog/trail-gallery";
 import { DepartureList } from "@/components/catalog/departure-list";
+import { JsonLd } from "@/components/seo/json-ld";
+import {
+  trailBreadcrumbJsonLd,
+  trailJsonLd,
+} from "@/lib/seo/structured-data";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +48,7 @@ export async function generateMetadata({
   return {
     title: trail.name,
     description: trail.excerpt ?? undefined,
+    alternates: { canonical: `/trails/${trail.slug}` },
   };
 }
 
@@ -143,7 +149,10 @@ export default async function TrailDetailPage({
 
   return (
     <div>
-      <section className="relative flex min-h-[460px] items-end overflow-hidden text-ink-foreground">
+      <JsonLd
+        data={[trailJsonLd(trail, heroUrl), trailBreadcrumbJsonLd(trail)]}
+      />
+      <section className="relative flex min-h-[400px] items-end overflow-hidden text-ink-foreground sm:min-h-[460px]">
         {heroUrl && (
           <Image
             src={heroUrl}
@@ -163,7 +172,7 @@ export default async function TrailDetailPage({
             <ChevronLeft className="size-4" />
             חזרה לכל הטיולים
           </Link>
-          <div className="mb-2 flex items-center justify-end gap-2 text-sm">
+          <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
             {trail.region_label && <span>{trail.region_label}</span>}
             {trail.difficulty && trail.difficulty_label && (
               <>
@@ -180,9 +189,11 @@ export default async function TrailDetailPage({
               </>
             )}
           </div>
-          <h1 className="text-4xl font-bold sm:text-5xl">{trail.name}</h1>
+          <h1 className="text-3xl font-bold break-words sm:text-5xl">
+            {trail.name}
+          </h1>
           {trail.excerpt && (
-            <p className="mt-3 max-w-2xl text-lg text-ink-foreground/90">
+            <p className="mt-3 max-w-2xl text-base text-ink-foreground/90 sm:text-lg">
               {trail.excerpt}
             </p>
           )}
@@ -206,8 +217,12 @@ export default async function TrailDetailPage({
         </div>
       </section>
 
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 lg:grid-cols-3">
-        <div className="space-y-10 lg:col-span-2">
+      {/* `minmax(0,1fr)` (not the default `auto` track) and `min-w-0` stop wide
+          content — e.g. the gallery's scrolling thumbnail strip — from stretching
+          the column past the screen on phones, which made the whole page scroll
+          sideways and cut off the text on the right. */}
+      <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-8 px-4 py-12 lg:grid-cols-3">
+        <div className="min-w-0 space-y-10 lg:col-span-2">
           <TrailLead title="על המסלול" body={trail.description ?? trail.excerpt} />
           <TrailGallery images={trail.gallery} trailName={trail.name} />
           {hasDetails && (
@@ -229,7 +244,7 @@ export default async function TrailDetailPage({
 
         <aside
           id="dates"
-          className="scroll-mt-24 space-y-4 lg:sticky lg:top-20 lg:self-start"
+          className="min-w-0 scroll-mt-24 space-y-4 lg:sticky lg:top-20 lg:self-start"
         >
           <DepartureList departures={departures} />
           {/* Private-trip path on every trail page (#1): even with no open public
