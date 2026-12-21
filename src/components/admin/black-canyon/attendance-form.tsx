@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import type { BlackCanyonFormState } from "@/app/admin/(dashboard)/black-canyon/actions";
 
 // Records how many of a past booking's participants actually came, inline in the day table.
-// Everyone came ⇒ the database clears the reason and note. Submitted via onSubmit so a failed
-// save keeps what was typed (React 19 resets forms that use an action prop).
+// Everyone came ⇒ the database clears the reason and note. onSubmit keeps what was typed when a
+// save fails; `action` covers a submit before JavaScript loads (see action-form.tsx).
 
 export function AttendanceForm({
   action,
@@ -40,7 +40,11 @@ export function AttendanceForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
+    <form
+      action={formAction}
+      onSubmit={submit}
+      className="flex flex-wrap items-center gap-2"
+    >
       <input
         type="number"
         name="attended"

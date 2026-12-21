@@ -16,8 +16,10 @@ import type { BlackCanyonFormState } from "@/app/admin/(dashboard)/black-canyon/
 // A <form> wired to a Black Canyon server action: inline Hebrew error, disabled submit while
 // saving, optional back link.
 //
-// Submitted through onSubmit rather than <form action>: React 19 resets a form after an action
-// prop runs, which wiped everything the admin typed whenever validation failed. On success the
+// onSubmit takes over from `action` once the page is interactive: React 19 resets a form after an
+// action prop runs, which wiped everything the admin typed whenever validation failed. `action`
+// must stay: without it, a form sent before JavaScript loads falls back to a GET that puts the
+// customer's name and phone in the URL. On success the
 // action redirects, so there is nothing to reset. On error, focus moves to the message so it is
 // seen (and announced) even when it sits below a long form.
 
@@ -57,7 +59,7 @@ export function ActionForm({
   }
 
   return (
-    <form onSubmit={submit} className={className}>
+    <form action={formAction} onSubmit={submit} className={className}>
       {children}
       {state.error ? (
         <p

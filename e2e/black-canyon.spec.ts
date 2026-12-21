@@ -91,9 +91,7 @@ test.describe("Black Canyon admin", () => {
         .click();
 
     // 1. A reservation with an amount due on a fresh day.
-    await page.goto(`${BLACK_CANYON}/day/${day}/reservations/new`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`${BLACK_CANYON}/day/${day}/reservations/new`);
     await page.fill("input[name=seats]", "10");
     await page.fill("input[name=amount_due]", "1000");
     await page.fill("input[name=reference]", "NK-CI");
@@ -101,19 +99,24 @@ test.describe("Black Canyon admin", () => {
     await expect(page.getByText("התיאום נוסף")).toBeVisible();
 
     // 2. A booking whose name is a spreadsheet formula (must be neutralized in the CSV).
-    await page.goto(`${BLACK_CANYON}/bookings/new?date=${day}`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`${BLACK_CANYON}/bookings/new?date=${day}`);
     await page.fill(
       "input[name=contact_name]",
       '=HYPERLINK("http://evil.example","x")',
+    );
+    // A failed save keeps what was typed.
+    await page.fill("input[name=phone]", "123");
+    await submit();
+    await expect(page.getByText("מספר הטלפון קצר מדי")).toBeVisible();
+    await expect(page.locator("input[name=contact_name]")).toHaveValue(
+      /HYPERLINK/,
     );
     await page.fill("input[name=phone]", "050-222-3344");
     await submit();
     await expect(page.getByText(/ההזמנה של .* נשמרה/)).toBeVisible();
 
     // 3. A payment against the reservation shows up with its notice.
-    await page.goto(`${BLACK_CANYON}/debts`, { waitUntil: "networkidle" });
+    await page.goto(`${BLACK_CANYON}/debts`);
     const option = page
       .locator("select[name=reservation_id] option", { hasText: "NK-CI" })
       .first();
@@ -127,7 +130,10 @@ test.describe("Black Canyon admin", () => {
     // The banner travels in a one-time cookie: never in the URL, gone after a reload, and a
     // crafted ?error= link shows nothing.
     expect(page.url()).not.toMatch(/notice|error/);
-    await page.reload({ waitUntil: "networkidle" });
+    await page.reload();
+    await expect(
+      page.getByRole("heading", { name: "חובות מול הרשות" }),
+    ).toBeVisible();
     await expect(page.getByText(/נרשם תשלום: ₪400/)).toHaveCount(0);
     await page.goto(
       `${BLACK_CANYON}/debts?error=${encodeURIComponent("התקשרו מיד")}`,
@@ -145,5 +151,25 @@ test.describe("Black Canyon admin", () => {
     expect(body.startsWith("﻿")).toBe(true);
     expect(body).toContain("'=HYPERLINK");
     expect(body).not.toMatch(/(^|,)"?=HYPERLINK/m);
+  });
+
+  test("a form sent before JavaScript loads never puts customer details in the URL", async ({
+    page,
+  }) => {
+    await signIn(page, await createUser("admin"));
+    await page.waitForURL("**/admin");
+    // A slow phone: the page has rendered but its script bundles have not arrived.
+    await page.route("**/_next/static/**/*.js*", (route) => route.abort());
+
+    await page.goto(`${BLACK_CANYON}/bookings/new?date=${farFutureDate()}`);
+    await page.fill("input[name=contact_name]", "לקוח בדיקה");
+    await page.fill("input[name=phone]", "123");
+    await page
+      .locator("form", { has: page.locator("input[name=contact_name]") })
+      .locator("button[type=submit]")
+      .click();
+
+    await expect(page.getByText("מספר הטלפון קצר מדי")).toBeVisible();
+    expect(page.url()).not.toMatch(/contact_name|phone/);
   });
 });
