@@ -477,13 +477,18 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
 
 ## Black Canyon admin section (`bc_*`, design: `docs/black-canyon-admin-design.md`)
 
-- [ ] **Apply migration `20261204120000_bc_foundation.sql`** — _authored only; NOT applied to any
-  cloud project._ Apply to Preview (`kama_trails_preview`) first, run `npm run test:integration`
-  against it, then to prod (`kama_trails`), **before** merging code that depends on it. Additive
-  (new `bc_*` tables/functions only). Phase 1 PR.
-- [ ] **Apply migration `20261204130000_bc_operations.sql`** (the write RPCs) right after the
-  foundation migration — same order: Preview first, then prod, before merging code that calls it.
-  Phase 3 PR. Authored only; not applied to any cloud project.
+- [ ] **Apply the four `bc_*` migrations, in this order, before merging** (`kama_trails_preview`
+  first, then `kama_trails`). All are additive, and the code errors without them:
+  1. `20261204120000_bc_foundation.sql`: tables, RLS, audit.
+  2. `20261204130000_bc_operations.sql`: the write RPCs.
+  3. `20261204140000_bc_settings_and_detail.sql`: without it the day page, attendance and CSV export
+     fail on `is_active`.
+  4. `20261204160000_bc_status_guards.sql`: confirm only an undecided reservation; changes only on a
+     confirmed one.
+- [ ] **Match the Vercel function region to the Supabase region.** The repo sets none, so every
+  database call may cross an ocean, which is felt on each admin click. Compare Vercel → Settings →
+  Functions with Supabase → Settings → General. Also check that Supabase uses asymmetric JWT signing
+  keys: with the legacy secret, `getClaims()` (`src/proxy.ts`) still makes a network call.
 - [ ] **Stricter-than-Django RPC rules to confirm with Stav:** `bc_add_reservation` needs seats ≥ 1;
   `bc_add_change` requires reduce < 0 / increase > 0 (cancel ignores the delta) so a sign typo
   cannot raise the approved seats; `bc_cancel_by_authority` and `bc_decide_change` are idempotent.
@@ -505,13 +510,6 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
 - [x] **Notice banners no longer come from the URL**: a one-time `bc_flash` cookie (scoped to
   `/admin/black-canyon`, 60 s, SameSite=Strict) carries them, so customer names stay out of URLs/logs
   and a crafted link cannot show an admin a fake banner. `src/lib/admin/black-canyon/flash.ts`.
-- [ ] **Apply migration `20261204140000_bc_settings_and_detail.sql`** (absence-reason `is_active`, audit,
-  `bc_update_reservation`) to Preview, then prod, **before** merging code that uses it: the day page,
-  attendance and CSV export select `is_active` and error without it. Authored only; applied to a
-  local DB. Phases 6–7.
-- [ ] **Apply migration `20261204160000_bc_status_guards.sql`** after the Phase 6–7 one (Preview,
-  then prod): confirm only from not-submitted/submitted/rejected; changes only on a confirmed
-  reservation. Review fix.
 - [ ] **UX review leftovers (not fixed yet):** the global admin header takes ~185px on phones
   (shared `admin-sidebar.tsx`, not Black Canyon); money shows agorot only when present, so one
   column can mix "₪512,170.50" and "₪20,800"; debts dates are numeric while other screens use
@@ -522,8 +520,8 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
   exports need an audit row. `black-canyon/export/bookings/route.ts`. Phase 6.
 - [ ] **Anonymization execution is not exposed in the UI** (dry run only) and not scheduled; see the
   retention item above. Phase 7.
-- [ ] **Admin guard is duplicated per action by design** (`adminClientOrNull`): any new Black Canyon
-  action or route handler must call it first. Phase 6.
+- [ ] **Every new Black Canyon action must use `runAsAdmin` / `saveAndRedirect`, and every route
+  handler `adminClientOrNull`** (`admin-client.ts`): the layout's check does not protect them.
 
 ## Operational readiness
 
