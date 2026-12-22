@@ -31,7 +31,7 @@ export function StatCard({
       className={cn("h-full min-w-0 rounded-xl border p-4", TONE_CLASSES[tone])}
     >
       <div className="text-sm text-muted-foreground">{label}</div>
-      <div className="mt-2 text-2xl font-bold break-words text-ink tabular-nums sm:text-3xl">
+      <div className="mt-2 text-xl font-bold break-words text-ink tabular-nums sm:text-3xl">
         {value}
       </div>
       {hint ? (

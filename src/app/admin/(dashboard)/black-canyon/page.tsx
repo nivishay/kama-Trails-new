@@ -185,7 +185,7 @@ export default async function BlackCanyonHomePage() {
         />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <AttentionPanel items={overview.attentionItems} />
         <NextToursPanel tours={overview.nextTours} />
       </div>

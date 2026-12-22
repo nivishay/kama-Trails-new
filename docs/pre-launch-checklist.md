@@ -510,8 +510,7 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
 - [x] **Notice banners no longer come from the URL**: a one-time `bc_flash` cookie (scoped to
   `/admin/black-canyon`, 60 s, SameSite=Strict) carries them, so customer names stay out of URLs/logs
   and a crafted link cannot show an admin a fake banner. `src/lib/admin/black-canyon/flash.ts`.
-- [ ] **UX review leftovers (not fixed yet):** the global admin header takes ~185px on phones
-  (shared `admin-sidebar.tsx`, not Black Canyon); money shows agorot only when present, so one
+- [ ] **UX review leftovers (not fixed yet):** money shows agorot only when present, so one
   column can mix "₪512,170.50" and "₪20,800"; debts dates are numeric while other screens use
   "23 בפברואר"; confirm accepts more approved seats than requested without a warning; attendance
   "fewer came" doesn't require an absence reason; an approved "cancel" change still shows the full

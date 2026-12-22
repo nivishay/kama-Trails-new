@@ -420,7 +420,7 @@ export default async function DayPage({
         </p>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section className="rounded-xl border border-border bg-background p-5">
           <h2 className="font-bold text-ink">
             התיאומים מול הרשות ({day.reservations.length})

@@ -4,6 +4,7 @@ import type { Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import {
   CalendarDays,
   ClipboardList,
@@ -12,9 +13,11 @@ import {
   LayoutDashboard,
   LogOut,
   Map as MapIcon,
+  Menu,
   Mountain,
   Sparkles,
   Users,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -44,9 +47,15 @@ function isActive(pathname: string, item: NavItem): boolean {
   return item.exact ? pathname === item.href : pathname.startsWith(item.href);
 }
 
-function NavLinks({ pathname }: { pathname: string }) {
+interface NavLinksProps {
+  pathname: string;
+  className?: string;
+  onNavigate?: () => void;
+}
+
+function NavLinks({ pathname, className, onNavigate }: NavLinksProps) {
   return (
-    <nav className="flex gap-1 md:flex-col">
+    <nav aria-label="ניהול" className={cn("gap-1", className)}>
       {NAV_ITEMS.map((item, index) => {
         const active = isActive(pathname, item);
         const content = (
@@ -77,6 +86,8 @@ function NavLinks({ pathname }: { pathname: string }) {
           <Link
             key={`${item.label}-${index}`}
             href={item.href}
+            onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
             className={cn(
               base,
               active
@@ -94,7 +105,7 @@ function NavLinks({ pathname }: { pathname: string }) {
 
 function Brand() {
   return (
-    <div className="flex items-center gap-2 font-bold text-ink">
+    <div className="flex items-center gap-2 whitespace-nowrap font-bold text-ink">
       <Image
         src="/logo-mark.png"
         alt=""
@@ -139,6 +150,57 @@ function SignOut({ email }: { email: string }) {
   );
 }
 
+/** One slim row; everything else opens under the menu button, so nothing competes for width. */
+function MobileHeader({
+  email,
+  pathname,
+}: {
+  email: string;
+  pathname: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const close = () => setIsOpen(false);
+  const MenuIcon = isOpen ? X : Menu;
+
+  return (
+    <header
+      className="sticky top-0 z-40 border-b border-border bg-background md:hidden"
+      onKeyDown={(event) => event.key === "Escape" && close()}
+    >
+      <div className="flex items-center justify-between px-4 py-2">
+        <Brand />
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls="admin-mobile-menu"
+          onClick={() => setIsOpen(!isOpen)}
+          className="flex h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-ink hover:bg-muted"
+        >
+          <MenuIcon className="size-5" />
+          תפריט
+        </button>
+      </div>
+      <div
+        id="admin-mobile-menu"
+        hidden={!isOpen}
+        className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-border px-2 py-2"
+      >
+        <NavLinks
+          pathname={pathname}
+          onNavigate={close}
+          className="grid grid-cols-2"
+        />
+        <div className="mt-2 space-y-1 border-t border-border pt-2">
+          <BackToSite />
+          <div className="px-3">
+            <SignOut email={email} />
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+}
+
 export function AdminSidebar({ email }: { email: string }) {
   const pathname = usePathname();
 
@@ -148,7 +210,7 @@ export function AdminSidebar({ email }: { email: string }) {
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-s border-border bg-background p-4 md:flex">
         <Brand />
         <div className="mt-6 flex-1">
-          <NavLinks pathname={pathname} />
+          <NavLinks pathname={pathname} className="flex flex-col" />
         </div>
         <div className="space-y-1 border-t border-border pt-3">
           <BackToSite />
@@ -156,19 +218,7 @@ export function AdminSidebar({ email }: { email: string }) {
         </div>
       </aside>
 
-      {/* Mobile top bar */}
-      <header className="sticky top-0 z-40 border-b border-border bg-background md:hidden">
-        <div className="flex items-center justify-between gap-2 px-4 py-3">
-          <Brand />
-          <div className="flex items-center gap-1">
-            <BackToSite />
-            <SignOut email={email} />
-          </div>
-        </div>
-        <div className="overflow-x-auto px-2 pb-2">
-          <NavLinks pathname={pathname} />
-        </div>
-      </header>
+      <MobileHeader email={email} pathname={pathname} />
     </>
   );
 }

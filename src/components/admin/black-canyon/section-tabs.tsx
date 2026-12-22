@@ -33,15 +33,14 @@ function isActive(pathname: string, tab: Tab): boolean {
 }
 
 const BASE =
-  "whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors";
+  "block whitespace-nowrap rounded-full px-2.5 py-2 text-[13px] font-medium transition-colors sm:px-4 sm:text-sm";
 
 export function SectionTabs() {
   const pathname = usePathname();
   return (
-    // Wraps instead of scrolling sideways: five tabs fit in two rows on a phone, and the active
-    // one can never sit hidden off-screen.
+    // Fits one row on most phones; a narrower one wraps, so the active tab never sits off-screen.
     <nav aria-label="הנקיק השחור">
-      <ul className="flex flex-wrap gap-1.5">
+      <ul className="flex flex-wrap gap-1 sm:gap-1.5">
         {TABS.map((tab) => (
           <li key={tab.label}>
             <Link

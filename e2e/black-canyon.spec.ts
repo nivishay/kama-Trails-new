@@ -172,4 +172,26 @@ test.describe("Black Canyon admin", () => {
     await expect(page.getByText("מספר הטלפון קצר מדי")).toBeVisible();
     expect(page.url()).not.toMatch(/contact_name|phone/);
   });
+
+  test("the admin fits a phone: a menu instead of a crowded bar, no sideways overflow", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await signIn(page, await createUser("admin"));
+    await page.waitForURL("**/admin");
+
+    await page.getByRole("button", { name: "תפריט" }).click();
+    await page.getByRole("link", { name: "הנקיק השחור" }).click();
+    await page.waitForURL(`**${BLACK_CANYON}`);
+    await expect(page.getByRole("link", { name: "חזרה לאתר" })).toBeHidden();
+
+    for (const path of ["", "/calendar", "/bookings", "/debts", "/settings"]) {
+      await page.goto(`${BLACK_CANYON}${path}`);
+      await expect(page.getByRole("link", { name: "הגדרות" })).toBeVisible();
+      const contentWidth = await page.evaluate(
+        () => document.documentElement.scrollWidth,
+      );
+      expect(contentWidth, path).toBeLessThanOrEqual(360);
+    }
+  });
 });

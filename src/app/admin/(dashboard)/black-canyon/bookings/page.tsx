@@ -214,7 +214,7 @@ export default async function BookingsPage({
       <Form
         action={bookingsPath()}
         key={bookingFiltersQuery(filters)}
-        className="flex flex-wrap items-end gap-3"
+        className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end"
       >
         <input
           type="search"
@@ -222,13 +222,13 @@ export default async function BookingsPage({
           defaultValue={search}
           placeholder="חיפוש לפי שם או טלפון"
           aria-label="חיפוש"
-          className={`${FIELD_CLASS} max-w-xs`}
+          className={`${FIELD_CLASS} col-span-2 sm:max-w-xs`}
         />
         <select
           name="status"
           defaultValue={seatStatus ?? ""}
           aria-label="סטטוס מקום"
-          className={`${FIELD_CLASS} max-w-44`}
+          className={`${FIELD_CLASS} sm:max-w-44`}
         >
           <option value="">כל הסטטוסים</option>
           {Object.values(SEAT_STATUS).map((status) => (
@@ -241,12 +241,14 @@ export default async function BookingsPage({
           name="range"
           defaultValue={upcomingOnly ? "" : "all"}
           aria-label="טווח תאריכים"
-          className={`${FIELD_CLASS} max-w-44`}
+          className={`${FIELD_CLASS} sm:max-w-44`}
         >
           <option value="">מהיום והלאה</option>
           <option value="all">כל התאריכים</option>
         </select>
-        <SubmitButton variant="outline">סינון</SubmitButton>
+        <SubmitButton variant="outline" className="col-span-2">
+          סינון
+        </SubmitButton>
       </Form>
 
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">

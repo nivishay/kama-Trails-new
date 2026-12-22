@@ -241,7 +241,7 @@ export default async function CalendarMonthPage({
           </Link>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 text-sm">
-          <Button asChild size="sm">
+          <Button asChild size="sm" className="w-full sm:w-auto">
             <Link href={NEW_TOUR_DAY_PATH}>תיאום חדש ברשות +</Link>
           </Button>
           <Link
