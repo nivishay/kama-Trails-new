@@ -45,7 +45,7 @@ async function committedOn(date: string) {
 
 describe("createBooking", () => {
   it("creates the day and its default tour on first use", async () => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
 
     const booking = await newBooking(date, 3);
 
@@ -139,7 +139,7 @@ describe("createBooking", () => {
   });
 
   it("does not create the day when validation fails", async () => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
 
     await expect(newBooking(date, 2, { phone: "1" })).rejects.toThrow();
 
@@ -196,7 +196,7 @@ describe("updateBooking", () => {
   it("moves a booking to another day, creating it if needed", async () => {
     const from = await createTourDay();
     const booking = await newBooking(from.date, 3);
-    const target = randomIsoDate(4000, 8000);
+    const target = randomIsoDate();
 
     const moved = await updateBooking(client, booking.id, { day: target });
 

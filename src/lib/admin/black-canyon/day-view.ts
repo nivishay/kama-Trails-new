@@ -1,4 +1,10 @@
-import { dayBookings, approvedSeats, isCommitted } from "./capacity";
+import {
+  approvedSeats,
+  dayBookings,
+  isCommitted,
+  peopleIn,
+  sumBy,
+} from "./capacity";
 import type { DaySummary } from "./attention";
 import { hebrewShortDate } from "./hebrew-dates";
 import { ils } from "./money";
@@ -39,42 +45,36 @@ export interface ReservationLine {
 export function reservationLine(
   reservation: ReservationWithChildren,
 ): ReservationLine {
-  const title = `${RESERVATION_KIND_LABEL[reservation.kind]} · ${referenceLabel(reservation.reference)}`;
-  const amountDueText =
-    reservation.amount_due === null
-      ? null
-      : `לתשלום ${ils(reservation.amount_due)}`;
+  const base: ReservationLine = {
+    title: `${RESERVATION_KIND_LABEL[reservation.kind]} · ${referenceLabel(reservation.reference)}`,
+    struckSeats: null,
+    seatsText: `התבקשו ${reservation.seats_requested} מקומות`,
+    changesNote: null,
+    amountDueText:
+      reservation.amount_due === null
+        ? null
+        : `לתשלום ${ils(reservation.amount_due)}`,
+  };
 
   if (reservation.status === RESERVATION_STATUS.CANCELLED_BY_AUTHORITY) {
-    const former = reservation.seats_approved ?? reservation.seats_requested;
     return {
-      title,
-      struckSeats: former,
+      ...base,
+      struckSeats: reservation.seats_approved ?? reservation.seats_requested,
       seatsText: "0 מקומות",
-      changesNote: null,
-      amountDueText,
     };
   }
   if (reservation.status === RESERVATION_STATUS.CONFIRMED) {
     const live = approvedSeats(reservation);
-    const differs = live !== reservation.seats_approved;
     return {
-      title,
-      struckSeats: null,
+      ...base,
       seatsText: `${live} מקומות`,
-      changesNote: differs
-        ? `(אושרו ${reservation.seats_approved}, עם שינויים)`
-        : null,
-      amountDueText,
+      changesNote:
+        live === reservation.seats_approved
+          ? null
+          : `(אושרו ${reservation.seats_approved}, עם שינויים)`,
     };
   }
-  return {
-    title,
-    struckSeats: null,
-    seatsText: `התבקשו ${reservation.seats_requested} מקומות`,
-    changesNote: null,
-    amountDueText,
-  };
+  return base;
 }
 
 /** "3 מתוך 5" for a partially cancelled booking, else just the count. */
@@ -120,14 +120,8 @@ export function pastDayCounts(day: TourDayData): PastDayCounts {
   // Committed (held/confirmed) only: an inquiry never reserved a seat, so it was never expected
   // to arrive — the same rule as the attendance_missing flag.
   const active = dayBookings(day).filter(isCommitted);
-  const planned = active.reduce(
-    (total, booking) => total + booking.participants,
-    0,
-  );
-  const arrived = active.reduce(
-    (total, booking) => total + (booking.attended_count ?? 0),
-    0,
-  );
+  const planned = peopleIn(active);
+  const arrived = sumBy(active, (booking) => booking.attended_count ?? 0);
   return { planned, arrived, missing: planned - arrived };
 }
 

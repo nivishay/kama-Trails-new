@@ -1,4 +1,3 @@
-import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -17,7 +16,7 @@ interface StatCardProps {
   /** Small line under the number. */
   hint?: ReactNode;
   tone?: StatTone;
-  href?: Route;
+  href?: string;
 }
 
 export function StatCard({

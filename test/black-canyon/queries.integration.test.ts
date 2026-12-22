@@ -40,7 +40,7 @@ async function book(day: string, participants: number, extra = {}) {
 
 describe("fetchTourDay", () => {
   it("returns reservations (with changes/payments) and tours (with bookings)", async () => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
     await addReservation(client, date, { seats: 20 });
     await book(date, 6);
 
@@ -63,11 +63,11 @@ describe("fetchTourDay", () => {
   });
 
   it("returns null when no tour runs that day", async () => {
-    expect(await fetchTourDay(client, randomIsoDate(4000, 8000))).toBeNull();
+    expect(await fetchTourDay(client, randomIsoDate())).toBeNull();
   });
 
   it("returns money as numbers, not strings", async () => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
     await book(date, 2, { priceTotal: 500.5, amountPaid: 100 });
 
     const day = await fetchTourDay(client, date);
@@ -133,7 +133,7 @@ describe("fetchBusinessRules / fetchAbsenceReasons", () => {
 
 describe("fetchActiveBookings", () => {
   it("returns held and confirmed bookings only", async () => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
     const confirmed = await book(date, 2);
     const held = await book(date, 2, { seatStatus: "held" });
     const inquiry = await book(date, 2, { seatStatus: "inquiry" });
@@ -153,7 +153,7 @@ describe("fetchActiveBookings", () => {
 
 describe("fetchRecentDayChanges", () => {
   it("narrates the day's changes, newest first, with the acting admin", async () => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
     const reservation = await addReservation(client, date, {
       seats: 20,
       reference: "A-17",
@@ -188,7 +188,7 @@ describe("fetchRecentDayChanges", () => {
   });
 
   it("respects the limit", async () => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
     const booking = await book(date, 9);
     for (const count of [8, 7, 6, 5])
       await partialCancel(client, booking.id, count);

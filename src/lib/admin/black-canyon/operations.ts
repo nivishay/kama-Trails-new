@@ -17,12 +17,6 @@ import type {
 // the authority (locks, invariants, audit); nothing here decides business rules. Inputs are
 // camelCase; `undefined` means "leave unchanged / use the default", `null` means "set to null".
 
-export interface TourDayRow {
-  id: string;
-  date: string;
-  notes: string;
-}
-
 export interface NewBookingInput {
   /** "YYYY-MM-DD" */
   day: string;
@@ -39,17 +33,7 @@ export interface NewBookingInput {
 }
 
 /** Fields an admin may edit on an existing booking. `participants` is deliberately absent. */
-export interface BookingChanges {
-  day?: string;
-  contactName?: string;
-  phone?: string;
-  seatStatus?: SeatStatus;
-  paymentStatus?: PaymentStatus;
-  priceTotal?: number | null;
-  amountPaid?: number;
-  source?: BookingSource;
-  notes?: string;
-}
+export type BookingChanges = Partial<Omit<NewBookingInput, "participants">>;
 
 export interface AttendanceInput {
   /** null clears a recorded attendance. */
@@ -90,36 +74,29 @@ export interface NewChangeInput {
   reference?: string;
 }
 
-// --- Tour days ------------------------------------------------------------------------------
-
-export function getOrCreateTourDay(
-  client: SupabaseClient,
-  date: string,
-): Promise<TourDayRow> {
-  return callRpc<TourDayRow>(client, "bc_get_or_create_tour_day", {
-    p_date: date,
-  });
-}
-
 // --- Customer bookings ----------------------------------------------------------------------
+
+/** `undefined` keys are dropped from the JSON, so the database leaves those columns alone. */
+function bookingFields(input: BookingChanges): Record<string, unknown> {
+  return {
+    day: input.day,
+    contact_name: input.contactName,
+    phone: input.phone,
+    seat_status: input.seatStatus,
+    payment_status: input.paymentStatus,
+    price_total: input.priceTotal,
+    amount_paid: input.amountPaid,
+    source: input.source,
+    notes: input.notes,
+  };
+}
 
 export function createBooking(
   client: SupabaseClient,
   input: NewBookingInput,
 ): Promise<BookingRow> {
   return callRpc<BookingRow>(client, "bc_create_booking", {
-    p_options: {
-      day: input.day,
-      contact_name: input.contactName,
-      phone: input.phone,
-      participants: input.participants,
-      seat_status: input.seatStatus,
-      payment_status: input.paymentStatus,
-      price_total: input.priceTotal,
-      amount_paid: input.amountPaid,
-      source: input.source,
-      notes: input.notes,
-    },
+    p_options: { ...bookingFields(input), participants: input.participants },
   });
 }
 
@@ -130,17 +107,7 @@ export function updateBooking(
 ): Promise<BookingRow> {
   return callRpc<BookingRow>(client, "bc_update_booking", {
     p_id: bookingId,
-    p_fields: {
-      day: changes.day,
-      contact_name: changes.contactName,
-      phone: changes.phone,
-      seat_status: changes.seatStatus,
-      payment_status: changes.paymentStatus,
-      price_total: changes.priceTotal,
-      amount_paid: changes.amountPaid,
-      source: changes.source,
-      notes: changes.notes,
-    },
+    p_fields: bookingFields(changes),
   });
 }
 

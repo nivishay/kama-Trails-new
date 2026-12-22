@@ -1,9 +1,13 @@
-import type { Route } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { BLACK_CANYON_ROOT, newReservationPath } from "../../../paths";
+import {
+  NEW_TOUR_DAY_PATH,
+  calendarPath,
+  dayPath,
+  newReservationPath,
+} from "../../../paths";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   StatusPill,
@@ -40,14 +44,10 @@ import {
 const ATTENTION_FILTER = "attention";
 const TOUR_NAME = "הנקיק השחור";
 
-function monthHref({ year, month }: YearMonth, filter?: string): Route {
+function monthHref(month: YearMonth, filter?: string): string {
   const query =
     filter === ATTENTION_FILTER ? `?filter=${ATTENTION_FILTER}` : "";
-  return `/admin/black-canyon/calendar/${year}/${month}${query}` as Route;
-}
-
-function dayHref(date: string): Route {
-  return `/admin/black-canyon/day/${date}` as Route;
+  return `${calendarPath(month)}${query}`;
 }
 
 function CountsLine({ summary }: { summary: DaySummary }) {
@@ -93,7 +93,7 @@ function GridCell({
   const canAddReservation = !summary && date >= today;
   return summary ? (
     <Link
-      href={dayHref(date)}
+      href={dayPath(date)}
       className={cn(classes, "transition-colors hover:bg-muted/50")}
     >
       {body}
@@ -103,7 +103,7 @@ function GridCell({
       {body}
       {canAddReservation ? (
         <Link
-          href={newReservationPath(date) as Route}
+          href={newReservationPath(date)}
           className="mt-auto text-xs font-medium text-primary hover:underline"
         >
           + תיאום
@@ -160,7 +160,7 @@ function MobileList({
         return (
           <li key={summary.date}>
             <Link
-              href={dayHref(summary.date)}
+              href={dayPath(summary.date)}
               className={cn(
                 "flex items-center gap-3 rounded-lg border border-border border-s-4 bg-background p-3",
                 label.tone
@@ -196,10 +196,7 @@ export default async function CalendarMonthPage({
   const today = israelTodayIso();
 
   const target = parseYearMonth(yearParam, monthParam);
-  if (!target) {
-    const [todayYear, todayMonth] = today.split("-").map(Number);
-    redirect(monthHref({ year: todayYear, month: todayMonth }));
-  }
+  if (!target) redirect(calendarPath());
 
   const client = await createSupabaseServerClient();
   const [rules, days] = await Promise.all([
@@ -245,9 +242,7 @@ export default async function CalendarMonthPage({
         </div>
         <div className="flex flex-wrap items-center gap-1.5 text-sm">
           <Button asChild size="sm">
-            <Link href={`${BLACK_CANYON_ROOT}/day/new` as Route}>
-              תיאום חדש ברשות +
-            </Link>
+            <Link href={NEW_TOUR_DAY_PATH}>תיאום חדש ברשות +</Link>
           </Button>
           <Link
             href={monthHref(target)}

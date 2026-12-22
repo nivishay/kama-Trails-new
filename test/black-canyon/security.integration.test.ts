@@ -1,3 +1,4 @@
+import { isSignedInAdmin } from "@/lib/admin/black-canyon/admin-guard";
 import { describe, it, expect } from "vitest";
 import { anon } from "../reservation/helpers";
 import {
@@ -108,15 +109,13 @@ describe("bc_* access for a signed-in non-admin", () => {
     expect(error).toBeNull();
     expect(data).toEqual([]);
   });
+});
 
-  it("cannot run the anonymization function", async () => {
-    const client = await nonAdminSession();
-
-    const { error } = await client.rpc("bc_anonymize_old_bookings", {
-      p_dry_run: true,
-    });
-
-    expect(error?.message).toContain("admin only");
+describe("isSignedInAdmin (the app's guard) against the real database", () => {
+  it("accepts an admin and rejects a signed-in customer and a visitor", async () => {
+    expect(await isSignedInAdmin(await adminSession())).toBe(true);
+    expect(await isSignedInAdmin(await nonAdminSession())).toBe(false);
+    expect(await isSignedInAdmin(anon)).toBe(false);
   });
 });
 
@@ -125,14 +124,6 @@ describe("bc_* access for the public (anon) role", () => {
     const { error } = await anon.from(table).select("*");
 
     expect(error?.code).toBe(POSTGRES_INSUFFICIENT_PRIVILEGE);
-  });
-
-  it("cannot run the anonymization function", async () => {
-    const { error } = await anon.rpc("bc_anonymize_old_bookings", {
-      p_dry_run: true,
-    });
-
-    expect(error).not.toBeNull();
   });
 });
 

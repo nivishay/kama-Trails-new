@@ -1,6 +1,8 @@
-import Link from "next/link";
-import type { Route } from "next";
 import { notFound } from "next/navigation";
+import {
+  BackLink,
+  PageTitle,
+} from "@/components/admin/black-canyon/page-header";
 import { BookingForm } from "@/components/admin/black-canyon/booking-form";
 import { displayIlPhone } from "@/lib/admin/black-canyon/phones";
 import { fetchBooking } from "@/lib/admin/black-canyon/queries";
@@ -22,15 +24,8 @@ export default async function EditBookingPage({
 
   return (
     <div className="space-y-6">
-      <Link
-        href={dayPath(booking.tour_date) as Route}
-        className="text-sm font-medium text-primary hover:underline"
-      >
-        → חזרה ליום
-      </Link>
-      <h1 className="text-2xl font-bold text-ink">
-        עריכת הזמנה · {booking.contact_name}
-      </h1>
+      <BackLink href={dayPath(booking.tour_date)} label="חזרה ליום" />
+      <PageTitle title={<>עריכת הזמנה · {booking.contact_name}</>} />
       <BookingForm
         mode="edit"
         action={updateBookingAction.bind(null, id)}

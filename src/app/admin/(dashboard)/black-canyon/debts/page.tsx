@@ -1,7 +1,10 @@
-import type { Route } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/admin/black-canyon/action-form";
-import { FIELD_CLASS, Field } from "@/components/admin/black-canyon/form-field";
+import {
+  AmountField,
+  InputField,
+  SelectField,
+} from "@/components/admin/black-canyon/form-field";
 import { FlashBanner } from "@/components/admin/black-canyon/flash-banner";
 import { StatCard } from "@/components/admin/black-canyon/stat-card";
 import { StatusPill } from "@/components/admin/black-canyon/status-pill";
@@ -59,7 +62,7 @@ function DebtsTable({ rows }: { rows: ReservationDebt[] }) {
               <tr key={debt.reservation.id} className="border-t border-border">
                 <td className="px-3 py-3">
                   <Link
-                    href={dayPath(debt.reservation.tour_date) as Route}
+                    href={dayPath(debt.reservation.tour_date)}
                     className="font-medium text-primary hover:underline"
                   >
                     {slashDate(debt.reservation.tour_date)}
@@ -67,7 +70,7 @@ function DebtsTable({ rows }: { rows: ReservationDebt[] }) {
                 </td>
                 <td className="px-3 py-3">
                   <Link
-                    href={reservationPath(debt.reservation.id) as Route}
+                    href={reservationPath(debt.reservation.id)}
                     className="hover:underline"
                   >
                     {referenceLabel(debt.reservation.reference)}
@@ -144,59 +147,36 @@ export default async function DebtsPage({
             submitLabel="רישום"
             className="mt-3 max-w-lg space-y-4"
           >
-            <Field label="תיאום">
-              <select
-                name="reservation_id"
-                required
-                defaultValue={preselected}
-                className={FIELD_CLASS}
-              >
-                {payable.map((debt) => (
-                  <option key={debt.reservation.id} value={debt.reservation.id}>
-                    {reservationOptionLabel(debt)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="סוג">
-              <select
-                name="kind"
-                defaultValue={PAYMENT_KIND.PAYMENT}
-                className={FIELD_CLASS}
-              >
-                {Object.values(PAYMENT_KIND).map((kind) => (
-                  <option key={kind} value={kind}>
-                    {PAYMENT_KIND_LABEL[kind]}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="סכום (₪)">
-              <input
-                type="text"
-                name="amount"
-                inputMode="decimal"
-                required
-                className={FIELD_CLASS}
-              />
-            </Field>
-            <Field label="תאריך">
-              <input
-                type="date"
-                name="paid_on"
-                required
-                defaultValue={israelTodayIso()}
-                className={FIELD_CLASS}
-              />
-            </Field>
-            <Field label="הערה / אסמכתה">
-              <input
-                type="text"
-                name="note"
-                maxLength={200}
-                className={FIELD_CLASS}
-              />
-            </Field>
+            <SelectField
+              label="תיאום"
+              name="reservation_id"
+              required
+              defaultValue={preselected}
+              options={payable.map((debt) => [
+                debt.reservation.id,
+                reservationOptionLabel(debt),
+              ])}
+            />
+            <SelectField
+              label="סוג"
+              name="kind"
+              defaultValue={PAYMENT_KIND.PAYMENT}
+              options={Object.entries(PAYMENT_KIND_LABEL)}
+            />
+            <AmountField label="סכום (₪)" name="amount" required />
+            <InputField
+              label="תאריך"
+              type="date"
+              name="paid_on"
+              required
+              defaultValue={israelTodayIso()}
+            />
+            <InputField
+              label="הערה / אסמכתה"
+              type="text"
+              name="note"
+              maxLength={200}
+            />
           </ActionForm>
         )}
       </section>

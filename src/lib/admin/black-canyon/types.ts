@@ -133,6 +133,17 @@ export interface StatusLabel {
   tone: Tone | "";
 }
 
+export const RESERVATION_STATUS_PILL: Record<ReservationStatus, StatusLabel> = {
+  not_submitted: { text: RESERVATION_STATUS_LABEL.not_submitted, tone: "grey" },
+  submitted: { text: RESERVATION_STATUS_LABEL.submitted, tone: "grey" },
+  confirmed: { text: RESERVATION_STATUS_LABEL.confirmed, tone: "ok" },
+  rejected: { text: RESERVATION_STATUS_LABEL.rejected, tone: "red" },
+  cancelled_by_authority: {
+    text: RESERVATION_STATUS_LABEL.cancelled_by_authority,
+    tone: "red",
+  },
+};
+
 export const NO_STATUS_LABEL: StatusLabel = { text: "", tone: "" };
 
 // --- Row shapes -----------------------------------------------------------------------------
@@ -179,6 +190,12 @@ export interface AuthorityReservationRow {
 export interface ReservationWithChildren extends AuthorityReservationRow {
   changes: AuthorityChangeRow[];
   payments: AuthorityPaymentRow[];
+}
+
+/** A reservation plus the date of its tour day. */
+export interface ReservationWithDate extends ReservationWithChildren {
+  /** "YYYY-MM-DD" */
+  tour_date: string;
 }
 
 export interface BookingRow {

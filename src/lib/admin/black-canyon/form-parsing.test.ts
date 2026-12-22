@@ -152,6 +152,22 @@ describe("parseEditBookingForm", () => {
   });
 });
 
+describe("booking phone length", () => {
+  const withPhone = (phone: string) =>
+    parseEditBookingForm(fields({ ...VALID_BOOKING, phone }));
+
+  it("rejects fewer than nine digits", () => {
+    expect(withPhone("12345678")).toEqual({
+      ok: false,
+      error: "מספר הטלפון קצר מדי.",
+    });
+  });
+
+  it("accepts a nine-digit landline", () => {
+    expect(withPhone("04-123-4567").ok).toBe(true);
+  });
+});
+
 describe("parseCancelForm", () => {
   it("accepts a full cancellation", () => {
     expect(parseCancelForm(fields({ cancel_kind: "full" }), 4)).toEqual({
@@ -185,6 +201,11 @@ describe("parseCancelForm", () => {
     },
   );
 
+  it("offers no valid partial cancellation for a single participant", () => {
+    const form = fields({ cancel_kind: "partial", new_participants: "1" });
+    expect(parseCancelForm(form, 1).ok).toBe(false);
+  });
+
   it("requires choosing a kind", () => {
     expect(parseCancelForm(fields({}), 4).ok).toBe(false);
   });
@@ -210,7 +231,14 @@ describe("parseAttendanceForm", () => {
   });
 
   it.each(["-1", "6", "x"])("rejects attended %j of 5", (attended) => {
-    expect(parseAttendanceForm(fields({ attended }), 5).ok).toBe(false);
+    expect(parseAttendanceForm(fields({ attended }), 5)).toEqual({
+      ok: false,
+      error: "מספר המגיעים צריך להיות בין 0 ל־5.",
+    });
+  });
+
+  it.each(["0", "5"])("accepts attended %j of 5", (attended) => {
+    expect(parseAttendanceForm(fields({ attended }), 5).ok).toBe(true);
   });
 
   it("rejects an over-long note", () => {

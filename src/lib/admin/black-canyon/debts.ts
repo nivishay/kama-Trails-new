@@ -5,7 +5,7 @@ import {
   RESERVATION_STATUS,
   type AuthorityPaymentRow,
   type BookingRow,
-  type ReservationWithChildren,
+  type ReservationWithDate,
   type StatusLabel,
 } from "./types";
 
@@ -26,13 +26,8 @@ export function paidToAuthority(
   return fromAgorot(agorot);
 }
 
-/** A reservation plus the date of its tour day (debts are listed by date). */
-export interface DebtReservation extends ReservationWithChildren {
-  tour_date: string;
-}
-
 export interface ReservationDebt {
-  reservation: DebtReservation;
+  reservation: ReservationWithDate;
   /** null = no amount entered yet. */
   amountDue: number | null;
   paid: number;
@@ -64,7 +59,7 @@ function debtState(
   return { text: "פתוח", tone: "red" };
 }
 
-function buildDebt(reservation: DebtReservation): ReservationDebt {
+function buildDebt(reservation: ReservationWithDate): ReservationDebt {
   const amountDue = reservation.amount_due;
   const paid = paidToAuthority(reservation.payments);
   const open =
@@ -80,7 +75,10 @@ function buildDebt(reservation: DebtReservation): ReservationDebt {
   };
 }
 
-function byDateThenCreated(a: DebtReservation, b: DebtReservation): number {
+function byDateThenCreated(
+  a: ReservationWithDate,
+  b: ReservationWithDate,
+): number {
   return (
     a.tour_date.localeCompare(b.tour_date) ||
     a.created_at.localeCompare(b.created_at)
@@ -89,7 +87,7 @@ function byDateThenCreated(a: DebtReservation, b: DebtReservation): number {
 
 /** Every confirmed reservation with what is due, paid and open, plus the refund-check list. */
 export function authorityDebts(
-  reservations: readonly DebtReservation[],
+  reservations: readonly ReservationWithDate[],
 ): AuthorityDebts {
   const rows: ReservationDebt[] = [];
   const checkRefund: ReservationDebt[] = [];
@@ -118,6 +116,12 @@ export function authorityDebts(
   };
 }
 
+/** The booking columns the customer-debt rules read. */
+export type BookingMoney = Pick<
+  BookingRow,
+  "seat_status" | "price_total" | "amount_paid"
+>;
+
 /** What a customer still owes, or null if no price was recorded. Never negative. */
 export function customerOpenAmount(
   booking: Pick<BookingRow, "price_total" | "amount_paid">,
@@ -137,7 +141,7 @@ export interface CustomerDebt {
 }
 
 /** Money customers still owe on ACTIVE (held or confirmed) bookings. */
-export function customerDebt(bookings: readonly BookingRow[]): CustomerDebt {
+export function customerDebt(bookings: readonly BookingMoney[]): CustomerDebt {
   const openAmounts: number[] = [];
   let priceMissingCount = 0;
   for (const booking of bookings.filter(isCommitted)) {

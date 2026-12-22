@@ -11,6 +11,7 @@ import {
 } from "@/lib/admin/black-canyon/operations";
 import {
   fetchDebtReservations,
+  fetchReservation,
   fetchTourDay,
 } from "@/lib/admin/black-canyon/queries";
 import { approvedSeats } from "@/lib/admin/black-canyon/capacity";
@@ -21,6 +22,7 @@ import {
 } from "@/lib/admin/black-canyon/attention";
 import { authorityDebts } from "@/lib/admin/black-canyon/debts";
 import { addDays, israelTodayIso } from "@/lib/admin/black-canyon/iso-dates";
+import type { ChangeKind } from "@/lib/admin/black-canyon/types";
 import { admin, adminSession, randomIsoDate } from "./helpers";
 
 // INPA reservations, payments and changes (design §6; port of Django operations.py
@@ -37,9 +39,22 @@ async function dayOf(date: string) {
   return (await fetchTourDay(client, date))!;
 }
 
+/** Seats a reservation holds right now, read back from the database. */
+async function liveSeats(reservationId: string) {
+  return approvedSeats((await fetchReservation(client, reservationId))!);
+}
+
+function requestChange(
+  reservationId: string,
+  kind: ChangeKind,
+  seatsDelta: number,
+) {
+  return addChange(client, { reservationId, kind, seatsDelta });
+}
+
 describe("addReservation", () => {
   it("makes the first reservation on a day `original` and later ones `supplement`", async () => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
 
     const first = await addReservation(client, date, { seats: 20 });
     const second = await addReservation(client, date, { seats: 6 });
@@ -50,7 +65,7 @@ describe("addReservation", () => {
   });
 
   it("adds a supplement's seats to the day total", async () => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
 
     await addReservation(client, date, { seats: 20 });
     await addReservation(client, date, { seats: 6 });
@@ -64,7 +79,7 @@ describe("addReservation", () => {
   });
 
   it("confirms by default and approves the requested seats", async () => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
 
     const reservation = await addReservation(client, date, {
       seats: 12,
@@ -87,7 +102,7 @@ describe("addReservation", () => {
   });
 
   it("approves nothing for a reservation that is only submitted", async () => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
 
     const reservation = await addReservation(client, date, {
       seats: 12,
@@ -108,7 +123,7 @@ describe("addReservation", () => {
   });
 
   it("stores an explicit amount due", async () => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
 
     const reservation = await addReservation(client, date, {
       seats: 10,
@@ -119,7 +134,7 @@ describe("addReservation", () => {
   });
 
   it.each([0, -3])("rejects %i seats", async (seats) => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
 
     await expect(addReservation(client, date, { seats })).rejects.toThrow(
       "לפחות 1",
@@ -127,7 +142,7 @@ describe("addReservation", () => {
   });
 
   it("two concurrent adds on a new day produce exactly one original", async () => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
 
     await Promise.all([
       addReservation(client, date, { seats: 5 }),
@@ -143,7 +158,7 @@ describe("addReservation", () => {
 
 describe("confirmReservation", () => {
   it("records the approved seats and the confirmation time", async () => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
     const submitted = await addReservation(client, date, {
       seats: 20,
       status: "submitted",
@@ -159,7 +174,7 @@ describe("confirmReservation", () => {
   });
 
   it("rejects a negative number of approved seats", async () => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
     const reservation = await addReservation(client, date, { seats: 20 });
 
     await expect(
@@ -178,7 +193,7 @@ describe("cancelByAuthority", () => {
   it("zeroes the seats, raises the flag, and leaves customer bookings alone", async () => {
     // A random far-future date keeps the test repeatable on a shared DB; `today` is shifted to
     // sit 20 days before it, so the day is upcoming and outside the deadline window.
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
     const today = addDays(date, -20);
     const reservation = await addReservation(client, date, { seats: 24 });
     await createBooking(client, {
@@ -200,7 +215,7 @@ describe("cancelByAuthority", () => {
   });
 
   it("is idempotent and keeps the first cancellation time", async () => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
     const reservation = await addReservation(client, date, { seats: 10 });
     const first = await cancelByAuthority(client, reservation.id);
 
@@ -223,7 +238,7 @@ describe("cancelByAuthority", () => {
 
 describe("recordAuthorityPayment", () => {
   it("computes open debt from payments and refunds", async () => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
     const reservation = await addReservation(client, date, {
       seats: 20,
       amountDue: 2000,
@@ -257,7 +272,7 @@ describe("recordAuthorityPayment", () => {
   });
 
   it("lists a cancelled reservation with a payment for a refund check", async () => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
     const reservation = await addReservation(client, date, { seats: 20 });
     await recordAuthorityPayment(client, {
       reservationId: reservation.id,
@@ -276,7 +291,7 @@ describe("recordAuthorityPayment", () => {
   });
 
   it.each([0, -5])("rejects an amount of %i", async (amount) => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
     const reservation = await addReservation(client, date, { seats: 5 });
 
     await expect(
@@ -289,7 +304,7 @@ describe("recordAuthorityPayment", () => {
   });
 
   it("rejects an over-long note", async () => {
-    const date = randomIsoDate(4000, 8000);
+    const date = randomIsoDate();
     const reservation = await addReservation(client, date, { seats: 5 });
 
     await expect(
@@ -315,28 +330,19 @@ describe("recordAuthorityPayment", () => {
 
 describe("authority changes", () => {
   async function confirmedReservation(seats = 20) {
-    return addReservation(client, randomIsoDate(4000, 8000), { seats });
+    return addReservation(client, randomIsoDate(), { seats });
   }
 
   it("a requested change does not affect the seat count", async () => {
     const reservation = await confirmedReservation();
-    await addChange(client, {
-      reservationId: reservation.id,
-      kind: "cancel",
-      seatsDelta: 0,
-    });
+    await requestChange(reservation.id, "cancel", 0);
 
-    const day = await dayOf((await dayDate(reservation.tour_day_id))!);
-    expect(approvedSeats(day.reservations[0])).toBe(20);
+    expect(await liveSeats(reservation.id)).toBe(20);
   });
 
   it("an approved reduction lowers the seats", async () => {
     const reservation = await confirmedReservation();
-    const change = await addChange(client, {
-      reservationId: reservation.id,
-      kind: "reduce",
-      seatsDelta: -4,
-    });
+    const change = await requestChange(reservation.id, "reduce", -4);
 
     const decided = await decideChange(
       client,
@@ -350,37 +356,26 @@ describe("authority changes", () => {
       reference: "אושר בטלפון",
     });
     expect(decided.decided_at).not.toBeNull();
-    const day = await dayOf((await dayDate(reservation.tour_day_id))!);
-    expect(approvedSeats(day.reservations[0])).toBe(16);
+    expect(await liveSeats(reservation.id)).toBe(16);
   });
 
   it("a rejected change leaves the seats alone", async () => {
     const reservation = await confirmedReservation();
-    const change = await addChange(client, {
-      reservationId: reservation.id,
-      kind: "reduce",
-      seatsDelta: -10,
-    });
+    const change = await requestChange(reservation.id, "reduce", -10);
 
     await decideChange(client, change.id, "rejected");
 
-    const day = await dayOf((await dayDate(reservation.tour_day_id))!);
-    expect(approvedSeats(day.reservations[0])).toBe(20);
+    expect(await liveSeats(reservation.id)).toBe(20);
   });
 
   it("an approved cancellation zeroes the reservation", async () => {
     const reservation = await confirmedReservation();
-    const change = await addChange(client, {
-      reservationId: reservation.id,
-      kind: "cancel",
-      seatsDelta: 7, // ignored for a cancellation
-    });
+    const change = await requestChange(reservation.id, "cancel", 7);
 
     expect(change.seats_delta).toBe(0);
     await decideChange(client, change.id, "approved");
 
-    const day = await dayOf((await dayDate(reservation.tour_day_id))!);
-    expect(approvedSeats(day.reservations[0])).toBe(0);
+    expect(await liveSeats(reservation.id)).toBe(0);
   });
 
   it.each([
@@ -398,11 +393,7 @@ describe("authority changes", () => {
 
   it("re-sending the same decision is a harmless no-op", async () => {
     const reservation = await confirmedReservation();
-    const change = await addChange(client, {
-      reservationId: reservation.id,
-      kind: "increase",
-      seatsDelta: 2,
-    });
+    const change = await requestChange(reservation.id, "increase", 2);
     const first = await decideChange(client, change.id, "approved");
 
     const again = await decideChange(client, change.id, "approved");
@@ -412,11 +403,7 @@ describe("authority changes", () => {
 
   it("refuses to flip an already-decided change", async () => {
     const reservation = await confirmedReservation();
-    const change = await addChange(client, {
-      reservationId: reservation.id,
-      kind: "increase",
-      seatsDelta: 2,
-    });
+    const change = await requestChange(reservation.id, "increase", 2);
     await decideChange(client, change.id, "approved");
 
     await expect(decideChange(client, change.id, "rejected")).rejects.toThrow(
@@ -426,11 +413,7 @@ describe("authority changes", () => {
 
   it("rejects a decision that is neither approval nor rejection", async () => {
     const reservation = await confirmedReservation();
-    const change = await addChange(client, {
-      reservationId: reservation.id,
-      kind: "increase",
-      seatsDelta: 2,
-    });
+    const change = await requestChange(reservation.id, "increase", 2);
 
     const attempt = client.rpc("bc_decide_change", {
       p_change_id: change.id,
@@ -441,54 +424,61 @@ describe("authority changes", () => {
   });
 });
 
-async function dayDate(tourDayId: string): Promise<string | undefined> {
-  const { data } = await admin
-    .from("bc_tour_days")
-    .select("date")
-    .eq("id", tourDayId)
-    .single();
-  return data?.date;
-}
-
 describe("status guards (review regression)", () => {
   it("refuses re-confirming a confirmed reservation, so approved seats cannot be overwritten", async () => {
-    const reservation = await addReservation(client, randomIsoDate(7001, 7100), { seats: 20 });
-
-    await expect(confirmReservation(client, reservation.id, 25)).rejects.toThrow(
-      "התיאום כבר אושר",
+    const reservation = await addReservation(
+      client,
+      randomIsoDate(7001, 7100),
+      { seats: 20 },
     );
+
+    await expect(
+      confirmReservation(client, reservation.id, 25),
+    ).rejects.toThrow("התיאום כבר אושר");
   });
 
   it("refuses confirming an authority-cancelled reservation", async () => {
-    const reservation = await addReservation(client, randomIsoDate(7101, 7200), {
-      seats: 10,
-      status: "submitted",
-    });
+    const reservation = await addReservation(
+      client,
+      randomIsoDate(7101, 7200),
+      {
+        seats: 10,
+        status: "submitted",
+      },
+    );
     await cancelByAuthority(client, reservation.id);
 
-    await expect(confirmReservation(client, reservation.id, 10)).rejects.toThrow(
-      "בוטל על ידי הרשות",
-    );
+    await expect(
+      confirmReservation(client, reservation.id, 10),
+    ).rejects.toThrow("בוטל על ידי הרשות");
   });
 
   it("refuses a change on a reservation that is not confirmed", async () => {
-    const reservation = await addReservation(client, randomIsoDate(7201, 7300), {
-      seats: 10,
-      status: "submitted",
-    });
+    const reservation = await addReservation(
+      client,
+      randomIsoDate(7201, 7300),
+      {
+        seats: 10,
+        status: "submitted",
+      },
+    );
 
     await expect(
-      addChange(client, { reservationId: reservation.id, kind: "reduce", seatsDelta: -2 }),
+      addChange(client, {
+        reservationId: reservation.id,
+        kind: "reduce",
+        seatsDelta: -2,
+      }),
     ).rejects.toThrow("רק לתיאום שאושר");
   });
 
   it("refuses deciding a requested change after the authority cancelled", async () => {
-    const reservation = await addReservation(client, randomIsoDate(7301, 7400), { seats: 10 });
-    const change = await addChange(client, {
-      reservationId: reservation.id,
-      kind: "increase",
-      seatsDelta: 3,
-    });
+    const reservation = await addReservation(
+      client,
+      randomIsoDate(7301, 7400),
+      { seats: 10 },
+    );
+    const change = await requestChange(reservation.id, "increase", 3);
     await cancelByAuthority(client, reservation.id);
 
     await expect(decideChange(client, change.id, "approved")).rejects.toThrow(

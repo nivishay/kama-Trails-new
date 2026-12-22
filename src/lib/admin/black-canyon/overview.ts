@@ -4,6 +4,7 @@ import {
   type AttentionItem,
   type DaySummary,
 } from "./attention";
+import { sumBy } from "./capacity";
 import { addDays } from "./iso-dates";
 import type { DeadlineRules, TourDayData } from "./types";
 
@@ -15,7 +16,6 @@ export const ATTENDANCE_LOOKBACK_DAYS = 14;
 const NEXT_TOURS_SHOWN = 4;
 
 export interface Overview {
-  summaries: DaySummary[];
   /** Days that are not past, oldest first. */
   upcoming: DaySummary[];
   nextTours: DaySummary[];
@@ -42,17 +42,10 @@ export function buildOverview(
   const upcoming = summaries.filter((summary) => !summary.isPast);
 
   return {
-    summaries,
     upcoming,
     nextTours: upcoming.slice(0, NEXT_TOURS_SHOWN),
-    approvedTotal: upcoming.reduce(
-      (total, summary) => total + summary.approved,
-      0,
-    ),
-    committedTotal: upcoming.reduce(
-      (total, summary) => total + summary.committed,
-      0,
-    ),
+    approvedTotal: sumBy(upcoming, (summary) => summary.approved),
+    committedTotal: sumBy(upcoming, (summary) => summary.committed),
     attentionItems: summaries
       .filter((summary) => summary.needsAttention)
       .map((summary) => attentionItem(summary, today)),

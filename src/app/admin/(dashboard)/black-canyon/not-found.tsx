@@ -1,4 +1,3 @@
-import type { Route } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { BLACK_CANYON_ROOT, bookingsPath } from "./paths";
@@ -13,10 +12,10 @@ export default function BlackCanyonNotFound() {
       </p>
       <div className="flex flex-wrap gap-3">
         <Button asChild>
-          <Link href={BLACK_CANYON_ROOT as Route}>לסקירה</Link>
+          <Link href={BLACK_CANYON_ROOT}>לסקירה</Link>
         </Button>
         <Button asChild variant="outline">
-          <Link href={bookingsPath() as Route}>להזמנות</Link>
+          <Link href={bookingsPath()}>להזמנות</Link>
         </Button>
       </div>
     </div>

@@ -20,6 +20,18 @@ export interface SeatCounts {
   balance: number;
 }
 
+export function sumBy<Item>(
+  items: readonly Item[],
+  pick: (item: Item) => number,
+): number {
+  return items.reduce((total, item) => total + pick(item), 0);
+}
+
+/** Total participants across bookings. */
+export function peopleIn(bookings: readonly BookingRow[]): number {
+  return sumBy(bookings, (booking) => booking.participants);
+}
+
 /**
  * Seats the INPA has actually approved for one reservation. Only a confirmed reservation counts,
  * plus APPROVED changes; a merely requested change never affects the number. An approved cancel
@@ -32,10 +44,7 @@ export function approvedSeats(reservation: ReservationWithChildren): number {
   );
   if (approvedChanges.some((change) => change.kind === CHANGE_KIND.CANCEL))
     return 0;
-  const delta = approvedChanges.reduce(
-    (total, change) => total + change.seats_delta,
-    0,
-  );
+  const delta = sumBy(approvedChanges, (change) => change.seats_delta);
   return Math.max((reservation.seats_approved ?? 0) + delta, 0);
 }
 
@@ -51,33 +60,13 @@ export function dayBookings(day: TourDayData): BookingRow[] {
 
 /** Seat totals for a day. Several tours on one date count against ALL its reservations. */
 export function seatCounts(day: TourDayData): SeatCounts {
-  const approved = day.reservations.reduce(
-    (total, reservation) => total + approvedSeats(reservation),
-    0,
-  );
+  const approved = sumBy(day.reservations, approvedSeats);
   const committedBookings = dayBookings(day).filter(isCommitted);
-  const committed = committedBookings.reduce(
-    (total, booking) => total + booking.participants,
-    0,
-  );
-  const committedUnpaid = committedBookings
-    .filter((booking) => booking.payment_status === PAYMENT_STATUS.UNPAID)
-    .reduce((total, booking) => total + booking.participants, 0);
-  return {
-    approved,
-    committed,
-    committedUnpaid,
-    balance: approved - committed,
-  };
-}
-
-/** Sum of several days' counts (for the home page stat cards). */
-export function totalSeatCounts(counts: readonly SeatCounts[]): SeatCounts {
-  const approved = counts.reduce((total, count) => total + count.approved, 0);
-  const committed = counts.reduce((total, count) => total + count.committed, 0);
-  const committedUnpaid = counts.reduce(
-    (total, count) => total + count.committedUnpaid,
-    0,
+  const committed = peopleIn(committedBookings);
+  const committedUnpaid = peopleIn(
+    committedBookings.filter(
+      (booking) => booking.payment_status === PAYMENT_STATUS.UNPAID,
+    ),
   );
   return {
     approved,

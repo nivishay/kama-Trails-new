@@ -1,5 +1,7 @@
-import Link from "next/link";
-import type { Route } from "next";
+import {
+  BackLink,
+  PageTitle,
+} from "@/components/admin/black-canyon/page-header";
 import { BookingForm } from "@/components/admin/black-canyon/booking-form";
 import { NEW_BOOKING_DEFAULTS } from "@/components/admin/black-canyon/booking-form-values";
 import { validIsoDate } from "@/lib/admin/black-canyon/form-parsing";
@@ -17,13 +19,8 @@ export default async function NewBookingPage({
 
   return (
     <div className="space-y-6">
-      <Link
-        href={bookingsPath() as Route}
-        className="text-sm font-medium text-primary hover:underline"
-      >
-        → חזרה להזמנות
-      </Link>
-      <h1 className="text-2xl font-bold text-ink">הזמנה חדשה</h1>
+      <BackLink href={bookingsPath()} label="חזרה להזמנות" />
+      <PageTitle title="הזמנה חדשה" />
       <BookingForm
         mode="new"
         action={createBookingAction}

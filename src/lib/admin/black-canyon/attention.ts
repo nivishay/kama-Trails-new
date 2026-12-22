@@ -38,7 +38,6 @@ export interface DaySummary {
   committedUnpaid: number;
   /** approved − committed. Negative = shortfall at the INPA. */
   balance: number;
-  reservationsCount: number;
   cancellationDeadline: string;
   isPast: boolean;
   flags: readonly Flag[];
@@ -105,7 +104,6 @@ export function summarizeDay(
     committed: counts.committed,
     committedUnpaid: counts.committedUnpaid,
     balance: counts.balance,
-    reservationsCount: day.reservations.length,
     cancellationDeadline: deadline,
     isPast,
     flags,
@@ -142,12 +140,7 @@ export function statusLabel(summary: DaySummary, today: string): StatusLabel {
   if (has(FLAG.SHORTFALL))
     return { text: `חסרים ${-summary.balance}`, tone: "red" };
   if (has(FLAG.DEADLINE_NEAR)) {
-    return summary.cancellationDeadline === today
-      ? { text: "ביטול עד היום", tone: "amber" }
-      : {
-          text: `ביטול עד ${hebrewShortDate(summary.cancellationDeadline)}`,
-          tone: "amber",
-        };
+    return { text: `ביטול עד ${deadlineWhen(summary, today)}`, tone: "amber" };
   }
   if (has(FLAG.AWAITING_CONFIRMATION))
     return { text: "ממתין לאישור", tone: "grey" };

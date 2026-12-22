@@ -25,119 +25,99 @@ const BOOKING = {
   attended_count: null,
 };
 
+const CANCELLED = { ...BOOKING, seat_status: "cancelled" };
+const RESERVATION = {
+  reference: "A-17",
+  kind: "original",
+  status: "submitted",
+  seats_requested: 20,
+};
+
+type Snapshot = Record<string, unknown>;
+type Case = [
+  name: string,
+  before: Snapshot | null,
+  after: Snapshot,
+  text: string,
+];
+
+function narrate(table: string, before: Snapshot | null, after: Snapshot) {
+  const row = auditRow({
+    table_name: table,
+    op: before ? "U" : "I",
+    old_row: before,
+    new_row: after,
+  });
+  return describeAuditRow(row)?.text;
+}
+
 describe("describeAuditRow — bookings", () => {
-  it("describes a new booking", () => {
-    const row = auditRow({ op: "I", new_row: BOOKING });
-
-    expect(describeAuditRow(row)?.text).toBe("נוספה הזמנה: דנה, 4 משתתפים");
-  });
-
-  it("describes a full cancellation", () => {
-    const row = auditRow({
-      old_row: BOOKING,
-      new_row: { ...BOOKING, seat_status: "cancelled" },
-    });
-
-    expect(describeAuditRow(row)?.text).toBe("דנה: ביטול מלא (4 מקומות)");
-  });
-
-  it("describes a partial cancellation", () => {
-    const row = auditRow({
-      old_row: { ...BOOKING, participants: 5 },
-      new_row: BOOKING,
-    });
-
-    expect(describeAuditRow(row)?.text).toBe("דנה: ביטול חלקי 5 ← 4");
-  });
-
-  it("describes recorded attendance", () => {
-    const row = auditRow({
-      old_row: BOOKING,
-      new_row: { ...BOOKING, attended_count: 3 },
-    });
-
-    expect(describeAuditRow(row)?.text).toBe("דנה: הגיעו 3 מתוך 4");
-  });
-
-  it("does not narrate clearing attendance as attendance", () => {
-    const row = auditRow({
-      old_row: { ...BOOKING, attended_count: 3 },
-      new_row: { ...BOOKING, attended_count: null },
-    });
-
-    expect(describeAuditRow(row)?.text).toBe("דנה: עודכנו פרטי ההזמנה");
-  });
-
-  it("falls back to a generic update", () => {
-    const row = auditRow({
-      old_row: BOOKING,
-      new_row: { ...BOOKING, notes: "חדש" },
-    });
-
-    expect(describeAuditRow(row)?.text).toBe("דנה: עודכנו פרטי ההזמנה");
-  });
-
-  it("does not call an already-cancelled booking a new cancellation", () => {
-    const cancelled = { ...BOOKING, seat_status: "cancelled" };
-    const row = auditRow({
-      old_row: cancelled,
-      new_row: { ...cancelled, notes: "x" },
-    });
-
-    expect(describeAuditRow(row)?.text).toBe("דנה: עודכנו פרטי ההזמנה");
+  it.each<Case>([
+    ["a new booking", null, BOOKING, "נוספה הזמנה: דנה, 4 משתתפים"],
+    ["a full cancellation", BOOKING, CANCELLED, "דנה: ביטול מלא (4 מקומות)"],
+    [
+      "a partial cancellation",
+      { ...BOOKING, participants: 5 },
+      BOOKING,
+      "דנה: ביטול חלקי 5 ← 4",
+    ],
+    [
+      "recorded attendance",
+      BOOKING,
+      { ...BOOKING, attended_count: 3 },
+      "דנה: הגיעו 3 מתוך 4",
+    ],
+    [
+      "cleared attendance as a plain edit",
+      { ...BOOKING, attended_count: 3 },
+      BOOKING,
+      "דנה: עודכנו פרטי ההזמנה",
+    ],
+    [
+      "any other edit",
+      BOOKING,
+      { ...BOOKING, notes: "חדש" },
+      "דנה: עודכנו פרטי ההזמנה",
+    ],
+    [
+      "an edit of an already-cancelled booking, not a new cancellation",
+      CANCELLED,
+      { ...CANCELLED, notes: "x" },
+      "דנה: עודכנו פרטי ההזמנה",
+    ],
+  ])("describes %s", (_name, before, after, text) => {
+    expect(narrate("bc_bookings", before, after)).toBe(text);
   });
 });
 
 describe("describeAuditRow — reservations", () => {
-  const RESERVATION = {
-    reference: "A-17",
-    kind: "original",
-    status: "submitted",
-    seats_requested: 20,
-  };
-
-  it("describes a new reservation", () => {
-    const row = auditRow({
-      table_name: "bc_authority_reservations",
-      op: "I",
-      new_row: RESERVATION,
-    });
-
-    expect(describeAuditRow(row)?.text).toBe(
+  it.each<Case>([
+    [
+      "a new reservation",
+      null,
+      RESERVATION,
       "נוסף תיאום A-17 (מקורי, 20 מקומות)",
-    );
-  });
-
-  it("falls back to a generic label when there is no reference", () => {
-    const row = auditRow({
-      table_name: "bc_authority_reservations",
-      op: "I",
-      new_row: { ...RESERVATION, reference: "", kind: "supplement" },
-    });
-
-    expect(describeAuditRow(row)?.text).toBe(
+    ],
+    [
+      "a reservation without a reference",
+      null,
+      { ...RESERVATION, reference: "", kind: "supplement" },
       "נוסף תיאום תיאום (תוספת, 20 מקומות)",
-    );
-  });
-
-  it("describes a status change", () => {
-    const row = auditRow({
-      table_name: "bc_authority_reservations",
-      old_row: RESERVATION,
-      new_row: { ...RESERVATION, status: "confirmed" },
-    });
-
-    expect(describeAuditRow(row)?.text).toBe("תיאום A-17: אושר");
-  });
-
-  it("describes any other reservation edit", () => {
-    const row = auditRow({
-      table_name: "bc_authority_reservations",
-      old_row: RESERVATION,
-      new_row: { ...RESERVATION, seats_requested: 22 },
-    });
-
-    expect(describeAuditRow(row)?.text).toBe("תיאום A-17: עודכנו פרטים");
+    ],
+    [
+      "a status change",
+      RESERVATION,
+      { ...RESERVATION, status: "confirmed" },
+      "תיאום A-17: אושר",
+    ],
+    [
+      "any other edit",
+      RESERVATION,
+      { ...RESERVATION, seats_requested: 22 },
+      "תיאום A-17: עודכנו פרטים",
+    ],
+  ])("describes %s", (_name, before, after, text) => {
+    expect(narrate("bc_authority_reservations", before, after)).toBe(text);
   });
 });
 

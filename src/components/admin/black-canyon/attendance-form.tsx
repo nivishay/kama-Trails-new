@@ -1,12 +1,10 @@
-"use client";
+import { ActionForm, type BlackCanyonFormAction } from "./action-form";
 
-import { startTransition, useActionState, type FormEvent } from "react";
-import { Button } from "@/components/ui/button";
-import type { BlackCanyonFormState } from "@/app/admin/(dashboard)/black-canyon/actions";
+const INPUT_CLASS =
+  "min-h-11 rounded-lg border border-border bg-background px-2 py-1 text-sm";
 
 // Records how many of a past booking's participants actually came, inline in the day table.
-// Everyone came ⇒ the database clears the reason and note. onSubmit keeps what was typed when a
-// save fails; `action` covers a submit before JavaScript loads (see action-form.tsx).
+// Everyone came ⇒ the database clears the reason and note.
 
 export function AttendanceForm({
   action,
@@ -16,33 +14,18 @@ export function AttendanceForm({
   note,
   reasons,
 }: {
-  action: (
-    state: BlackCanyonFormState,
-    formData: FormData,
-  ) => Promise<BlackCanyonFormState>;
+  action: BlackCanyonFormAction;
   participants: number;
   attended: number | null;
   reasonId: string | null;
   note: string;
   reasons: { id: string; name: string }[];
 }) {
-  const [state, formAction, pending] = useActionState<
-    BlackCanyonFormState,
-    FormData
-  >(action, {});
-  const inputClass =
-    "min-h-11 rounded-lg border border-border bg-background px-2 py-1 text-sm";
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    startTransition(() => formAction(formData));
-  }
-
   return (
-    <form
-      action={formAction}
-      onSubmit={submit}
+    <ActionForm
+      action={action}
+      submitLabel="שמירה"
+      submitVariant="outline"
       className="flex flex-wrap items-center gap-2"
     >
       <input
@@ -54,13 +37,13 @@ export function AttendanceForm({
         defaultValue={attended ?? ""}
         aria-label="הגיעו"
         placeholder="הגיעו"
-        className={`${inputClass} w-20`}
+        className={`${INPUT_CLASS} w-20`}
       />
       <select
         name="absence_reason_id"
         defaultValue={reasonId ?? ""}
         aria-label="סיבת אי-הגעה"
-        className={`${inputClass} w-36`}
+        className={`${INPUT_CLASS} w-36`}
       >
         <option value="">—</option>
         {reasons.map((reason) => (
@@ -76,21 +59,8 @@ export function AttendanceForm({
         defaultValue={note}
         aria-label="הערה"
         placeholder="אם הייתה"
-        className={`${inputClass} w-32`}
+        className={`${INPUT_CLASS} w-32`}
       />
-      <Button type="submit" variant="outline" disabled={pending}>
-        {pending ? "שומר…" : "שמירה"}
-      </Button>
-      {state.saved ? (
-        <span role="status" className="text-xs font-medium text-emerald-700">
-          נשמר
-        </span>
-      ) : null}
-      {state.error ? (
-        <span role="alert" className="basis-full text-xs text-red-700">
-          {state.error}
-        </span>
-      ) : null}
-    </form>
+    </ActionForm>
   );
 }

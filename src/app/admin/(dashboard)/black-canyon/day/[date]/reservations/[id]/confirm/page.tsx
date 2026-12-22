@@ -1,8 +1,10 @@
-import Link from "next/link";
-import type { Route } from "next";
 import { notFound } from "next/navigation";
+import {
+  BackLink,
+  PageTitle,
+} from "@/components/admin/black-canyon/page-header";
 import { ActionForm } from "@/components/admin/black-canyon/action-form";
-import { FIELD_CLASS, Field } from "@/components/admin/black-canyon/form-field";
+import { NumberField } from "@/components/admin/black-canyon/form-field";
 import { hebrewLongDate } from "@/lib/admin/black-canyon/hebrew-dates";
 import { referenceLabel } from "@/lib/admin/black-canyon/day-view";
 import { fetchReservation } from "@/lib/admin/black-canyon/queries";
@@ -34,19 +36,17 @@ export default async function ConfirmReservationPage({
 
   return (
     <div className="space-y-6">
-      <Link
-        href={dayPath(date) as Route}
-        className="text-sm font-medium text-primary hover:underline"
-      >
-        → חזרה ליום
-      </Link>
-      <div>
-        <h1 className="text-2xl font-bold text-ink">רישום אישור מהרשות</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {hebrewLongDate(date)} · תיאום {referenceLabel(reservation.reference)}{" "}
-          · התבקשו {reservation.seats_requested} מקומות
-        </p>
-      </div>
+      <BackLink href={dayPath(date)} label="חזרה ליום" />
+      <PageTitle
+        title="רישום אישור מהרשות"
+        subtitle={
+          <>
+            {hebrewLongDate(date)} · תיאום{" "}
+            {referenceLabel(reservation.reference)} · התבקשו{" "}
+            {reservation.seats_requested} מקומות
+          </>
+        }
+      />
       {refusal ? (
         <p
           role="alert"
@@ -60,17 +60,13 @@ export default async function ConfirmReservationPage({
           submitLabel="רישום אישור"
           cancelHref={dayPath(date)}
         >
-          <Field label="מקומות שאושרו">
-            <input
-              type="number"
-              name="seats_approved"
-              inputMode="numeric"
-              min={0}
-              defaultValue={reservation.seats_requested}
-              required
-              className={FIELD_CLASS}
-            />
-          </Field>
+          <NumberField
+            label="מקומות שאושרו"
+            name="seats_approved"
+            min={0}
+            defaultValue={reservation.seats_requested}
+            required
+          />
         </ActionForm>
       )}
     </div>

@@ -1,9 +1,16 @@
-import type { Route } from "next";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  BackLink,
+  PageTitle,
+} from "@/components/admin/black-canyon/page-header";
 import { AttendanceForm } from "@/components/admin/black-canyon/attendance-form";
 import { FlashBanner } from "@/components/admin/black-canyon/flash-banner";
+import { PhoneLink } from "@/components/admin/black-canyon/phone-link";
+import { StatCard } from "@/components/admin/black-canyon/stat-card";
 import { StatusPill } from "@/components/admin/black-canyon/status-pill";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -11,6 +18,7 @@ import { recordAttendanceAction } from "../../actions";
 import {
   BLACK_CANYON_ROOT,
   authorityCancelPath,
+  calendarPath,
   cancelBookingPath,
   confirmReservationPath,
   editBookingPath,
@@ -35,12 +43,11 @@ import {
 } from "@/lib/admin/black-canyon/hebrew-dates";
 import {
   formatIsraelDayMonthTime,
-  israelDateOfInstant,
   israelTodayIso,
-  parseIsoDate,
 } from "@/lib/admin/black-canyon/iso-dates";
 import { selectableReasons } from "@/lib/admin/black-canyon/settings";
-import { displayIlPhone } from "@/lib/admin/black-canyon/phones";
+import { israelCalendarDate } from "@/lib/format/timezone";
+import { validIsoDate } from "@/lib/admin/black-canyon/form-parsing";
 import {
   fetchAbsenceReasons,
   type AbsenceReason,
@@ -51,29 +58,18 @@ import {
 import {
   PAYMENT_STATUS_LABEL,
   RESERVATION_STATUS,
-  RESERVATION_STATUS_LABEL,
+  RESERVATION_STATUS_PILL,
   SEAT_STATUS,
   SEAT_STATUS_LABEL,
   type AuthorityReservationRow,
   type BookingRow,
   type ReservationStatus,
-  type StatusLabel,
+  type TourDayData,
 } from "@/lib/admin/black-canyon/types";
 import { readFlash } from "../../flash-redirect";
 
 // One tour day: INPA reservations, customer bookings, recent changes, and the actions on them
 // (attendance, edit/cancel a booking, add/confirm/cancel a reservation).
-
-const RESERVATION_PILL: Record<ReservationStatus, StatusLabel> = {
-  not_submitted: { text: RESERVATION_STATUS_LABEL.not_submitted, tone: "grey" },
-  submitted: { text: RESERVATION_STATUS_LABEL.submitted, tone: "grey" },
-  confirmed: { text: RESERVATION_STATUS_LABEL.confirmed, tone: "ok" },
-  rejected: { text: RESERVATION_STATUS_LABEL.rejected, tone: "red" },
-  cancelled_by_authority: {
-    text: RESERVATION_STATUS_LABEL.cancelled_by_authority,
-    tone: "red",
-  },
-};
 
 /** Confirm / cancel only make sense for an upcoming reservation the authority has not cancelled. */
 function canActOnReservation(
@@ -81,35 +77,6 @@ function canActOnReservation(
   isPast: boolean,
 ): boolean {
   return !isPast && status !== RESERVATION_STATUS.CANCELLED_BY_AUTHORITY;
-}
-
-function SummaryCard({
-  label,
-  value,
-  hint,
-  tone,
-}: {
-  label: string;
-  value: number;
-  hint?: string;
-  tone?: "amber" | "red";
-}) {
-  return (
-    <div
-      className={cn(
-        "rounded-xl border p-4",
-        tone === "red" && "border-red-200 bg-red-50",
-        tone === "amber" && "border-amber-200 bg-amber-50",
-        !tone && "border-border bg-background",
-      )}
-    >
-      <div className="text-sm text-muted-foreground">{label}</div>
-      <div className="mt-2 text-3xl font-bold text-ink">{value}</div>
-      {hint ? (
-        <div className="mt-1 text-xs text-muted-foreground">{hint}</div>
-      ) : null}
-    </div>
-  );
 }
 
 type BookingViewProps = {
@@ -143,31 +110,18 @@ function BookingActions({ booking, isPast, reasons }: BookingViewProps) {
   return (
     <span className="flex flex-wrap gap-x-4">
       <Link
-        href={editBookingPath(booking.id) as Route}
+        href={editBookingPath(booking.id)}
         className="inline-flex min-h-11 items-center font-medium text-primary hover:underline"
       >
         עריכה
       </Link>
       <Link
-        href={cancelBookingPath(booking.id) as Route}
+        href={cancelBookingPath(booking.id)}
         className="inline-flex min-h-11 items-center font-medium text-red-700 hover:underline"
       >
         ביטול הזמנה
       </Link>
     </span>
-  );
-}
-
-/** Tap-to-call: the obvious thing to do with a customer's number in the field. */
-function PhoneLink({ phone }: { phone: string }) {
-  return (
-    <a
-      href={`tel:${phone}`}
-      dir="ltr"
-      className="whitespace-nowrap text-primary hover:underline"
-    >
-      {displayIlPhone(phone)}
-    </a>
   );
 }
 
@@ -244,7 +198,7 @@ function AuthorityCancelBanner({
     .map((reservation) => {
       const seats = reservation.seats_approved ?? reservation.seats_requested;
       const when = reservation.cancelled_at
-        ? `, ${hebrewShortDate(israelDateOfInstant(reservation.cancelled_at))}`
+        ? `, ${hebrewShortDate(israelCalendarDate(reservation.cancelled_at))}`
         : "";
       return `${referenceLabel(reservation.reference)} (${seats} מקומות${when})`;
     })
@@ -268,16 +222,36 @@ function AuthorityCancelBanner({
   );
 }
 
+/** Streamed in after the page: it needs the day's row ids, so it would hold everything back. */
+async function RecentChanges({
+  client,
+  day,
+}: {
+  client: SupabaseClient;
+  day: TourDayData;
+}) {
+  const changes = await fetchRecentDayChanges(client, day);
+  return changes.length === 0 ? (
+    <p className="mt-3 text-sm text-muted-foreground">אין עדכונים.</p>
+  ) : (
+    <ul className="mt-3 space-y-2 text-sm">
+      {changes.map((entry, index) => (
+        <li key={`${entry.changedAt}-${index}`}>
+          {entry.text}{" "}
+          <small className="text-muted-foreground">
+            · {formatIsraelDayMonthTime(entry.changedAt)} · {entry.user}
+          </small>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** A date with no tour day yet: say so and offer the next step instead of a 404. */
 function EmptyDay({ date }: { date: string }) {
   return (
     <div className="space-y-6">
-      <Link
-        href={BLACK_CANYON_ROOT as Route}
-        className="text-sm font-medium text-primary hover:underline"
-      >
-        → חזרה לסקירה
-      </Link>
+      <BackLink href={BLACK_CANYON_ROOT} label="חזרה לסקירה" />
       <h1 className="text-2xl font-bold text-ink">{hebrewLongDate(date)}</h1>
       <div className="rounded-xl border border-border bg-background p-5">
         <p className="text-sm text-muted-foreground">
@@ -285,10 +259,10 @@ function EmptyDay({ date }: { date: string }) {
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <Button asChild>
-            <Link href={newReservationPath(date) as Route}>הוספת תיאום</Link>
+            <Link href={newReservationPath(date)}>הוספת תיאום</Link>
           </Button>
           <Button asChild variant="outline">
-            <Link href={newBookingPath(date) as Route}>הזמנת לקוח</Link>
+            <Link href={newBookingPath(date)}>הזמנת לקוח</Link>
           </Button>
         </div>
       </div>
@@ -302,22 +276,17 @@ export default async function DayPage({
   params: Promise<{ date: string }>;
 }) {
   const { date } = await params;
-  try {
-    parseIsoDate(date);
-  } catch {
-    notFound();
-  }
+  if (!validIsoDate(date)) notFound();
 
   const client = await createSupabaseServerClient();
-  const day = await fetchTourDay(client, date);
+  const [day, rules, reasons] = await Promise.all([
+    fetchTourDay(client, date),
+    fetchBusinessRules(client),
+    fetchAbsenceReasons(client),
+  ]);
   if (!day) return <EmptyDay date={date} />;
 
   const today = israelTodayIso();
-  const [rules, reasons, changes] = await Promise.all([
-    fetchBusinessRules(client),
-    fetchAbsenceReasons(client),
-    fetchRecentDayChanges(client, day),
-  ]);
   const summary = summarizeDay(day, today, rules);
   const pill = statusLabel(summary, today);
   const bookings = dayBookings(day);
@@ -330,31 +299,22 @@ export default async function DayPage({
 
   return (
     <div className="space-y-6">
-      <Link
-        href={`/admin/black-canyon/calendar/${year}/${month}` as Route}
-        className="text-sm font-medium text-primary hover:underline"
-      >
-        → חזרה ללוח השנה
-      </Link>
+      <BackLink href={calendarPath({ year, month })} label="חזרה ללוח השנה" />
 
       <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-ink">
-            {hebrewLongDate(date)}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            הנקיק השחור · יום {hebrewWeekday(date)}
-          </p>
-        </div>
+        <PageTitle
+          title={hebrewLongDate(date)}
+          subtitle={<>הנקיק השחור · יום {hebrewWeekday(date)}</>}
+        />
         <div className="flex flex-wrap items-center gap-2">
           <StatusPill label={pill} />
           {!summary.isPast ? (
             <>
               <Button asChild size="sm">
-                <Link href={newBookingPath(date) as Route}>הזמנת לקוח +</Link>
+                <Link href={newBookingPath(date)}>הזמנת לקוח +</Link>
               </Button>
               <Button asChild size="sm" variant="outline">
-                <Link href={newReservationPath(date) as Route}>
+                <Link href={newReservationPath(date)}>
                   תיאום נוסף ליום הזה +
                 </Link>
               </Button>
@@ -372,9 +332,9 @@ export default async function DayPage({
 
       {summary.isPast ? (
         <div className="grid grid-cols-3 gap-3">
-          <SummaryCard label="מתוכננים" value={past.planned} />
-          <SummaryCard label="הגיעו בפועל" value={past.arrived} />
-          <SummaryCard
+          <StatCard label="מתוכננים" value={past.planned} />
+          <StatCard label="הגיעו בפועל" value={past.arrived} />
+          <StatCard
             label="לא הגיעו"
             value={past.missing}
             tone={past.planned !== past.arrived ? "amber" : undefined}
@@ -382,16 +342,16 @@ export default async function DayPage({
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-3">
-          <SummaryCard
+          <StatCard
             label="אושרו ברשות (כל התיאומים)"
             value={summary.approved}
           />
-          <SummaryCard
+          <StatCard
             label="שמורים ללקוחות"
             value={summary.committed}
             hint={`מתוכם ${summary.committedUnpaid} ללא תשלום`}
           />
-          <SummaryCard
+          <StatCard
             label={
               summary.balance < 0 ? "חסרים מקומות ברשות" : "יתרה פנויה אצלך"
             }
@@ -481,7 +441,7 @@ export default async function DayPage({
                     <div className="flex items-center justify-between gap-2">
                       <b className="text-ink">{line.title}</b>
                       <StatusPill
-                        label={RESERVATION_PILL[reservation.status]}
+                        label={RESERVATION_STATUS_PILL[reservation.status]}
                       />
                     </div>
                     <div className="mt-1 text-muted-foreground">
@@ -494,7 +454,7 @@ export default async function DayPage({
                     </div>
                     <div className="mt-2 flex flex-wrap gap-3 text-sm">
                       <Link
-                        href={reservationPath(reservation.id) as Route}
+                        href={reservationPath(reservation.id)}
                         className="font-medium text-primary hover:underline"
                       >
                         פרטים
@@ -507,21 +467,17 @@ export default async function DayPage({
                           {reservation.status !==
                           RESERVATION_STATUS.CONFIRMED ? (
                             <Link
-                              href={
-                                confirmReservationPath(
-                                  date,
-                                  reservation.id,
-                                ) as Route
-                              }
+                              href={confirmReservationPath(
+                                date,
+                                reservation.id,
+                              )}
                               className="font-medium text-primary hover:underline"
                             >
                               רישום אישור
                             </Link>
                           ) : null}
                           <Link
-                            href={
-                              authorityCancelPath(date, reservation.id) as Route
-                            }
+                            href={authorityCancelPath(date, reservation.id)}
                             className="font-medium text-red-700 hover:underline"
                           >
                             רישום ביטול של הרשות
@@ -541,20 +497,13 @@ export default async function DayPage({
 
         <section className="rounded-xl border border-border bg-background p-5">
           <h2 className="font-bold text-ink">עדכונים אחרונים</h2>
-          {changes.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">אין עדכונים.</p>
-          ) : (
-            <ul className="mt-3 space-y-2 text-sm">
-              {changes.map((entry, index) => (
-                <li key={`${entry.changedAt}-${index}`}>
-                  {entry.text}{" "}
-                  <small className="text-muted-foreground">
-                    · {formatIsraelDayMonthTime(entry.changedAt)} · {entry.user}
-                  </small>
-                </li>
-              ))}
-            </ul>
-          )}
+          <Suspense
+            fallback={
+              <p className="mt-3 text-sm text-muted-foreground">טוען…</p>
+            }
+          >
+            <RecentChanges client={client} day={day} />
+          </Suspense>
         </section>
       </div>
     </div>

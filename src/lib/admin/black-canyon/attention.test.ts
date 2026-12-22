@@ -192,34 +192,14 @@ describe("today is not past", () => {
 });
 
 describe("fillPercent", () => {
-  it("is the committed share of approved seats", () => {
-    const summary = summarizeDay(
-      makeDay({ seats: 20, bookings: [makeBooking(5)] }),
-      TODAY,
-      DEFAULT_RULES,
-    );
+  it.each([
+    ["the committed share", 20, 5, 25],
+    ["0 when nothing is approved", 0, 5, 0],
+    ["capped at 100 on a shortfall", 10, 30, 100],
+  ])("is %s", (_name, seats, participants, percent) => {
+    const day = makeDay({ seats, bookings: [makeBooking(participants)] });
 
-    expect(summary.fillPercent).toBe(25);
-  });
-
-  it("is 0 when nothing is approved", () => {
-    const summary = summarizeDay(
-      makeDay({ seats: 0, bookings: [makeBooking(5)] }),
-      TODAY,
-      DEFAULT_RULES,
-    );
-
-    expect(summary.fillPercent).toBe(0);
-  });
-
-  it("is capped at 100 on a shortfall", () => {
-    const summary = summarizeDay(
-      makeDay({ seats: 10, bookings: [makeBooking(30)] }),
-      TODAY,
-      DEFAULT_RULES,
-    );
-
-    expect(summary.fillPercent).toBe(100);
+    expect(summarizeDay(day, TODAY, DEFAULT_RULES).fillPercent).toBe(percent);
   });
 });
 

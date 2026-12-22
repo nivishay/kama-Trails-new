@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
-  daysBetween,
   formatIsraelDayMonthTime,
-  israelDateOfInstant,
   israelHour,
   israelTodayIso,
   parseIsoDate,
@@ -23,13 +21,6 @@ describe("addDays", () => {
   it("is not shifted by a daylight-saving change", () => {
     expect(addDays("2027-03-26", 3)).toBe("2027-03-29");
     expect(addDays("2027-10-29", 3)).toBe("2027-11-01");
-  });
-});
-
-describe("daysBetween", () => {
-  it("counts whole days in either direction", () => {
-    expect(daysBetween("2027-07-01", "2027-07-08")).toBe(7);
-    expect(daysBetween("2027-07-08", "2027-07-01")).toBe(-7);
   });
 });
 
@@ -58,25 +49,5 @@ describe("Israel time", () => {
 
   it("formats a log timestamp as d/M HH:mm in Israel time", () => {
     expect(formatIsraelDayMonthTime("2027-07-07T22:05:00Z")).toBe("8/7 01:05");
-  });
-});
-
-describe("israelDateOfInstant", () => {
-  it("gives the Israel date for a UTC instant that is already tomorrow in Israel", () => {
-    expect(israelDateOfInstant("2026-12-04T23:19:00+00:00")).toBe("2026-12-05");
-  });
-
-  it("handles summer time (UTC+3)", () => {
-    expect(israelDateOfInstant("2026-07-04T21:30:00Z")).toBe("2026-07-05");
-  });
-
-  it("keeps the same date during the Israeli day", () => {
-    expect(israelDateOfInstant("2026-12-04T10:00:00Z")).toBe("2026-12-04");
-  });
-
-  it("throws on a malformed timestamp", () => {
-    expect(() => israelDateOfInstant("not a time")).toThrow(
-      "Invalid timestamp",
-    );
   });
 });

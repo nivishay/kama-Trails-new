@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createClient } from "@supabase/supabase-js";
 import {
   addReservation,
   confirmReservation,
@@ -8,18 +7,19 @@ import {
 } from "@/lib/admin/black-canyon/operations";
 import {
   addAbsenceReason,
-  renameAbsenceReason,
-  setAbsenceReasonActive,
-  setAbsenceReasonOrder,
+  updateAbsenceReason,
 } from "@/lib/admin/black-canyon/settings";
 import { fetchAbsenceReasons } from "@/lib/admin/black-canyon/queries";
-import { ANON_KEY, SUPABASE_URL } from "../reservation/env";
 import {
   POSTGRES_CHECK_VIOLATION,
   POSTGRES_INSUFFICIENT_PRIVILEGE,
   POSTGRES_UNIQUE_VIOLATION,
   admin,
   adminSession,
+  anon,
+  auditRowsFor,
+  createBooking,
+  createTourDay,
   nonAdminSession,
   randomIsoDate,
 } from "./helpers";
@@ -38,13 +38,23 @@ function uniqueReasonName(): string {
   return `סיבה-${crypto.randomUUID().slice(0, 12)}`;
 }
 
+function submittedReservation(seats: number) {
+  return addReservation(client, randomIsoDate(), {
+    seats,
+    status: "submitted",
+  });
+}
+
+async function newReason(sortOrder: number) {
+  const name = uniqueReasonName();
+  await addAbsenceReason(client, name, sortOrder);
+  const reasons = await fetchAbsenceReasons(client);
+  return reasons.find((reason) => reason.name === name)!;
+}
+
 describe("bc_update_reservation", () => {
   it("edits the reference and amount, and clears the amount with null", async () => {
-    const date = randomIsoDate(6700, 6800);
-    const reservation = await addReservation(client, date, {
-      seats: 10,
-      status: "submitted",
-    });
+    const reservation = await submittedReservation(10);
 
     const edited = await updateReservation(client, reservation.id, {
       reference: "  NK-77  ",
@@ -64,11 +74,7 @@ describe("bc_update_reservation", () => {
   });
 
   it("changes the requested seats while the authority has not decided", async () => {
-    const date = randomIsoDate(6800, 6900);
-    const reservation = await addReservation(client, date, {
-      seats: 10,
-      status: "submitted",
-    });
+    const reservation = await submittedReservation(10);
 
     const edited = await updateReservation(client, reservation.id, {
       seatsRequested: 14,
@@ -79,8 +85,9 @@ describe("bc_update_reservation", () => {
   });
 
   it("refuses to change the seats of a confirmed reservation (approved seats move via a change)", async () => {
-    const date = randomIsoDate(6900, 7000);
-    const reservation = await addReservation(client, date, { seats: 10 });
+    const reservation = await addReservation(client, randomIsoDate(), {
+      seats: 10,
+    });
 
     await expect(
       updateReservation(client, reservation.id, { seatsRequested: 3 }),
@@ -94,11 +101,7 @@ describe("bc_update_reservation", () => {
   });
 
   it("still allows editing the reference of a reservation after it is confirmed", async () => {
-    const date = randomIsoDate(7000, 7100);
-    const reservation = await addReservation(client, date, {
-      seats: 6,
-      status: "submitted",
-    });
+    const reservation = await submittedReservation(6);
     await confirmReservation(client, reservation.id, 6);
 
     const edited = await updateReservation(client, reservation.id, {
@@ -114,11 +117,7 @@ describe("bc_update_reservation", () => {
     [{ amountDue: -1 }],
     [{ reference: "x".repeat(61) }],
   ])("rejects invalid input %j", async (changes) => {
-    const date = randomIsoDate(7100, 7200);
-    const reservation = await addReservation(client, date, {
-      seats: 5,
-      status: "submitted",
-    });
+    const reservation = await submittedReservation(5);
 
     await expect(
       updateReservation(client, reservation.id, changes),
@@ -136,21 +135,14 @@ describe("bc_update_reservation", () => {
   });
 
   it("is refused for a signed-in non-admin and for an anonymous caller", async () => {
-    const date = randomIsoDate(7200, 7300);
-    const reservation = await addReservation(client, date, {
-      seats: 5,
-      status: "submitted",
-    });
+    const reservation = await submittedReservation(5);
 
     await expect(
       updateReservation(outsider, reservation.id, { reference: "hack" }),
     ).rejects.toMatchObject({ code: POSTGRES_INSUFFICIENT_PRIVILEGE });
 
-    const anonymous = createClient(SUPABASE_URL, ANON_KEY, {
-      auth: { persistSession: false },
-    });
     await expect(
-      updateReservation(anonymous, reservation.id, { reference: "hack" }),
+      updateReservation(anon, reservation.id, { reference: "hack" }),
     ).rejects.toBeDefined();
 
     const { data } = await admin
@@ -162,21 +154,10 @@ describe("bc_update_reservation", () => {
   });
 
   it("records the edit in the audit log", async () => {
-    const date = randomIsoDate(7300, 7400);
-    const reservation = await addReservation(client, date, {
-      seats: 5,
-      status: "submitted",
-    });
+    const reservation = await submittedReservation(5);
     await updateReservation(client, reservation.id, { reference: "audited" });
 
-    const { data } = await admin
-      .from("bc_audit_log")
-      .select("op, new_row")
-      .eq("row_id", reservation.id)
-      .order("id", { ascending: false })
-      .limit(1);
-
-    expect(data?.[0]).toMatchObject({
+    expect((await auditRowsFor(reservation.id)).at(-1)).toMatchObject({
       op: "U",
       new_row: { reference: "audited" },
     });
@@ -185,21 +166,16 @@ describe("bc_update_reservation", () => {
 
 describe("absence reasons (settings)", () => {
   it("adds, renames, orders and hides a reason, and the list shows is_active", async () => {
-    const name = uniqueReasonName();
-    await addAbsenceReason(client, name, 900);
-
-    const created = (await fetchAbsenceReasons(client)).find(
-      (reason) => reason.name === name,
-    );
+    const created = await newReason(900);
     expect(created).toMatchObject({ sort_order: 900, is_active: true });
 
     const renamed = uniqueReasonName();
-    await renameAbsenceReason(client, created!.id, renamed);
-    await setAbsenceReasonOrder(client, created!.id, 901);
-    await setAbsenceReasonActive(client, created!.id, false);
+    await updateAbsenceReason(client, created.id, { name: renamed });
+    await updateAbsenceReason(client, created.id, { sort_order: 901 });
+    await updateAbsenceReason(client, created.id, { is_active: false });
 
     const after = (await fetchAbsenceReasons(client)).find(
-      (reason) => reason.id === created!.id,
+      (reason) => reason.id === created.id,
     );
     expect(after).toMatchObject({
       name: renamed,
@@ -209,41 +185,18 @@ describe("absence reasons (settings)", () => {
   });
 
   it("keeps a hidden reason on the bookings that already used it", async () => {
-    const name = uniqueReasonName();
-    await addAbsenceReason(client, name, 910);
-    const reason = (await fetchAbsenceReasons(client)).find(
-      (row) => row.name === name,
-    )!;
-    const date = randomIsoDate(7400, 7500);
-    const { data: day } = await admin
-      .from("bc_tour_days")
-      .insert({ date })
-      .select()
-      .single();
-    const { data: tour } = await admin
-      .from("bc_tours")
-      .insert({ tour_day_id: day!.id })
-      .select()
-      .single();
-    const { data: booking } = await admin
-      .from("bc_bookings")
-      .insert({
-        tour_id: tour!.id,
-        contact_name: "לקוח",
-        phone: "+972500000101",
-        participants: 2,
-        original_participants: 2,
-        absence_reason_id: reason.id,
-      })
-      .select()
-      .single();
+    const reason = await newReason(910);
+    const day = await createTourDay();
+    const booking = await createBooking(day.tourId, {
+      absence_reason_id: reason.id,
+    });
 
-    await setAbsenceReasonActive(client, reason.id, false);
+    await updateAbsenceReason(client, reason.id, { is_active: false });
 
     const { data: stillThere } = await admin
       .from("bc_bookings")
       .select("absence_reason_id")
-      .eq("id", booking!.id)
+      .eq("id", booking.id)
       .single();
     expect(stillThere?.absence_reason_id).toBe(reason.id);
   });
@@ -266,15 +219,12 @@ describe("absence reasons (settings)", () => {
   });
 
   it("cannot be written by a non-admin (RLS), and nothing can delete a reason", async () => {
-    const name = uniqueReasonName();
-    await expect(addAbsenceReason(outsider, name, 930)).rejects.toBeDefined();
+    await expect(
+      addAbsenceReason(outsider, uniqueReasonName(), 930),
+    ).rejects.toBeDefined();
+    const reason = await newReason(931);
 
-    await addAbsenceReason(client, name, 931);
-    const reason = (await fetchAbsenceReasons(client)).find(
-      (row) => row.name === name,
-    )!;
-
-    await renameAbsenceReason(outsider, reason.id, "hacked").catch(
+    await updateAbsenceReason(outsider, reason.id, { name: "hacked" }).catch(
       () => undefined,
     );
     const { data: unchanged } = await admin
@@ -282,7 +232,7 @@ describe("absence reasons (settings)", () => {
       .select("name")
       .eq("id", reason.id)
       .single();
-    expect(unchanged?.name).toBe(name);
+    expect(unchanged?.name).toBe(reason.name);
 
     await client.from("bc_absence_reasons").delete().eq("id", reason.id);
     const { data: stillThere } = await admin
@@ -293,20 +243,12 @@ describe("absence reasons (settings)", () => {
   });
 
   it("writes an audit entry when a reason changes", async () => {
-    const name = uniqueReasonName();
-    await addAbsenceReason(client, name, 940);
-    const reason = (await fetchAbsenceReasons(client)).find(
-      (row) => row.name === name,
-    )!;
-    await setAbsenceReasonActive(client, reason.id, false);
+    const reason = await newReason(940);
+    await updateAbsenceReason(client, reason.id, { is_active: false });
 
-    const { data } = await admin
-      .from("bc_audit_log")
-      .select("op, new_row")
-      .eq("row_id", reason.id)
-      .order("id", { ascending: false })
-      .limit(1);
-
-    expect(data?.[0]).toMatchObject({ op: "U", new_row: { is_active: false } });
+    expect((await auditRowsFor(reason.id)).at(-1)).toMatchObject({
+      op: "U",
+      new_row: { is_active: false },
+    });
   });
 });

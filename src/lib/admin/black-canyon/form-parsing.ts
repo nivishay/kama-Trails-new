@@ -1,40 +1,32 @@
 import {
   amountField,
   fail,
+  noteField,
   oneOf,
+  referenceField,
   text,
   validIsoDate,
   wholeNumber,
   type FormFields,
   type ParseResult,
 } from "./form-fields";
-import { normalizeIlPhone } from "./phones";
-import {
-  validateAttendedCount,
-  validatePartialCancelCount,
-  validatePhone,
-} from "./validation";
+import { MIN_PHONE_DIGITS, normalizeIlPhone, phoneDigitCount } from "./phones";
 import {
   BOOKING_SOURCE,
   PAYMENT_STATUS,
   RESERVATION_STATUS,
   SEAT_STATUS,
-  type BookingSource,
-  type PaymentStatus,
   type ReservationStatus,
   type SeatStatus,
 } from "./types";
 import type {
   AttendanceInput,
-  BookingChanges,
   NewBookingInput,
   NewReservationInput,
 } from "./operations";
 
 export { validIsoDate, type FormFields, type ParseResult };
 
-const MAX_REFERENCE_LENGTH = 60;
-const MAX_ABSENCE_NOTE_LENGTH = 200;
 const MAX_NOTES_LENGTH = 2000;
 const MAX_CONTACT_NAME_LENGTH = 120;
 const DEFAULT_RESERVATION_STATUS = RESERVATION_STATUS.CONFIRMED;
@@ -67,10 +59,8 @@ export function parseReservationForm(
   );
   if (!status) return fail("סטטוס התיאום לא תקין.");
 
-  const reference = text(fields, "reference");
-  if (reference.length > MAX_REFERENCE_LENGTH) {
-    return fail(`האסמכתה ארוכה מדי (עד ${MAX_REFERENCE_LENGTH} תווים).`);
-  }
+  const reference = referenceField(fields);
+  if (!reference.ok) return reference;
 
   const amountDue = amountField(fields, "amount_due");
   if (amountDue === "invalid") return fail("הסכום לתשלום אינו תקין.");
@@ -80,7 +70,7 @@ export function parseReservationForm(
     value: {
       seats,
       status,
-      reference,
+      reference: reference.value,
       // Blank → undefined so the database applies the default price per seat (if one is set).
       amountDue: amountDue === "blank" ? undefined : amountDue,
     },
@@ -95,17 +85,8 @@ export function parseConfirmForm(fields: FormFields): ParseResult<number> {
   return { ok: true, value: seatsApproved };
 }
 
-interface BookingFormValues {
-  day: string;
-  contactName: string;
-  phone: string;
-  seatStatus: SeatStatus;
-  paymentStatus: PaymentStatus;
-  priceTotal: number | null | undefined;
-  amountPaid: number;
-  source: BookingSource;
-  notes: string;
-}
+/** What the create and edit forms share: everything but the participant count. */
+type BookingDetails = Omit<NewBookingInput, "participants">;
 
 const ALL_SEAT_STATUSES = Object.values(SEAT_STATUS);
 const SEAT_STATUSES_ON_CREATE = ALL_SEAT_STATUSES.filter(
@@ -117,7 +98,7 @@ const ALL_SOURCES = Object.values(BOOKING_SOURCE);
 function parseBookingCommon(
   fields: FormFields,
   allowedSeatStatuses: readonly SeatStatus[],
-): ParseResult<BookingFormValues> {
+): ParseResult<BookingDetails> {
   const day = validIsoDate(text(fields, "day"));
   if (!day) return fail("יש לבחור תאריך טיול תקין.");
 
@@ -128,8 +109,9 @@ function parseBookingCommon(
   }
 
   const phone = normalizeIlPhone(text(fields, "phone"));
-  const phoneError = validatePhone(phone);
-  if (phoneError) return fail(phoneError);
+  if (phoneDigitCount(phone) < MIN_PHONE_DIGITS) {
+    return fail("מספר הטלפון קצר מדי.");
+  }
 
   const seatStatus = oneOf(text(fields, "seat_status"), allowedSeatStatuses);
   if (!seatStatus) return fail("סטטוס המקום לא תקין.");
@@ -182,7 +164,7 @@ export function parseNewBookingForm(
 /** Edit: participants are not editable (changes go through cancellation); "cancelled" is allowed. */
 export function parseEditBookingForm(
   fields: FormFields,
-): ParseResult<BookingChanges> {
+): ParseResult<BookingDetails> {
   const common = parseBookingCommon(fields, ALL_SEAT_STATUSES);
   if (!common.ok) return common;
   return {
@@ -206,45 +188,43 @@ export function parseCancelForm(
   if (kind === "full") return { ok: true, value: { kind: "full" } };
   if (kind !== "partial") return fail("יש לבחור סוג ביטול.");
 
-  const requested = wholeNumber(fields, "new_participants");
-  const error = validatePartialCancelCount(
-    currentParticipants,
-    requested ?? NaN,
-  );
-  if (error) return fail(error);
-  return {
-    ok: true,
-    value: { kind: "partial", newParticipants: requested as number },
-  };
+  // At least one stays and at least one leaves; anything else is a full cancellation or a typo.
+  const newParticipants = wholeNumber(fields, "new_participants");
+  if (
+    newParticipants === null ||
+    newParticipants < 1 ||
+    newParticipants >= currentParticipants
+  ) {
+    return fail(`הכמות החדשה צריכה להיות בין 1 ל־${currentParticipants - 1}.`);
+  }
+  return { ok: true, value: { kind: "partial", newParticipants } };
 }
 
 export function parseAttendanceForm(
   fields: FormFields,
   participants: number,
 ): ParseResult<AttendanceInput> {
-  const raw = text(fields, "attended");
   // Blank clears a recorded attendance.
-  if (raw === "") {
+  if (text(fields, "attended") === "") {
     return {
       ok: true,
       value: { attended: null, absenceReasonId: null, absenceNote: "" },
     };
   }
   const attended = wholeNumber(fields, "attended");
-  const error = validateAttendedCount(participants, attended ?? NaN);
-  if (error) return fail(error);
-
-  const absenceNote = text(fields, "absence_note");
-  if (absenceNote.length > MAX_ABSENCE_NOTE_LENGTH) {
-    return fail(`ההערה ארוכה מדי (עד ${MAX_ABSENCE_NOTE_LENGTH} תווים).`);
+  if (attended === null || attended < 0 || attended > participants) {
+    return fail(`מספר המגיעים צריך להיות בין 0 ל־${participants}.`);
   }
+
+  const absenceNote = noteField(fields, "absence_note");
+  if (!absenceNote.ok) return absenceNote;
   const reasonId = text(fields, "absence_reason_id");
   return {
     ok: true,
     value: {
       attended,
       absenceReasonId: reasonId === "" ? null : reasonId,
-      absenceNote,
+      absenceNote: absenceNote.value,
     },
   };
 }

@@ -1,8 +1,10 @@
-import Link from "next/link";
-import type { Route } from "next";
 import { notFound } from "next/navigation";
+import {
+  BackLink,
+  PageTitle,
+} from "@/components/admin/black-canyon/page-header";
 import { ActionForm } from "@/components/admin/black-canyon/action-form";
-import { FIELD_CLASS, Field } from "@/components/admin/black-canyon/form-field";
+import { NumberField } from "@/components/admin/black-canyon/form-field";
 import { fetchBooking } from "@/lib/admin/black-canyon/queries";
 import { SEAT_STATUS } from "@/lib/admin/black-canyon/types";
 import { isUuidLike } from "@/lib/admin/black-canyon/ids";
@@ -27,20 +29,11 @@ export default async function CancelBookingPage({
 
   return (
     <div className="space-y-6">
-      <Link
-        href={dayPath(booking.tour_date) as Route}
-        className="text-sm font-medium text-primary hover:underline"
-      >
-        → חזרה ליום
-      </Link>
-      <div>
-        <h1 className="text-2xl font-bold text-ink">
-          ביטול הזמנה · {booking.contact_name}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {booking.participants} משתתפים כרגע.
-        </p>
-      </div>
+      <BackLink href={dayPath(booking.tour_date)} label="חזרה ליום" />
+      <PageTitle
+        title={<>ביטול הזמנה · {booking.contact_name}</>}
+        subtitle={<>{booking.participants} משתתפים כרגע.</>}
+      />
 
       {alreadyCancelled ? (
         <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
@@ -49,7 +42,7 @@ export default async function CancelBookingPage({
       ) : (
         <ActionForm
           action={cancelBookingAction.bind(null, id)}
-          destructive
+          submitVariant="destructive"
           submitLabel="רישום ביטול"
           cancelHref={dayPath(booking.tour_date)}
         >
@@ -77,20 +70,14 @@ export default async function CancelBookingPage({
             </label>
           </fieldset>
           {canCancelPartially ? (
-            <Field
+            <NumberField
               label={`כמות חדשה (כרגע ${booking.participants})`}
               hint="רלוונטי לביטול חלקי בלבד."
-            >
-              <input
-                type="number"
-                name="new_participants"
-                inputMode="numeric"
-                min={1}
-                max={booking.participants - 1}
-                defaultValue={suggestedCount}
-                className={FIELD_CLASS}
-              />
-            </Field>
+              name="new_participants"
+              min={1}
+              max={booking.participants - 1}
+              defaultValue={suggestedCount}
+            />
           ) : null}
           <p className="text-xs text-muted-foreground">
             הביטול לא מעדכן אוטומטית את המחיר, התשלום או סטטוס התשלום, וגם לא את

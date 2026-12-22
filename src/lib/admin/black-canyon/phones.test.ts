@@ -9,41 +9,20 @@ import {
 // Ported from Django test_services.py ("phones" section).
 
 describe("normalizeIlPhone", () => {
-  it.each(["050-000-0101", "0500000101", "+972 50 000 0101", "972500000101"])(
-    "normalizes %s",
-    (raw) => {
-      expect(normalizeIlPhone(raw)).toBe("+972500000101");
-    },
-  );
-
-  it("normalizes a landline", () => {
-    expect(normalizeIlPhone("04-123-4567")).toBe("+97241234567");
-  });
-
-  it("keeps a foreign number with its plus", () => {
-    expect(normalizeIlPhone("+1 415 555 0100")).toBe("+14155550100");
-  });
-
-  it("keeps digits only for a non-Israeli number without a plus", () => {
-    expect(normalizeIlPhone("415-555-0100")).toBe("4155550100");
-  });
-
-  it("returns an empty string for empty input", () => {
-    expect(normalizeIlPhone("")).toBe("");
-  });
-});
-
-describe("normalizeIlPhone (alternate international forms)", () => {
-  it("drops a trunk zero written after the country code", () => {
-    expect(normalizeIlPhone("+972 050-000-0101")).toBe("+972500000101");
-  });
-
-  it("treats a 00 dial-out prefix like +", () => {
-    expect(normalizeIlPhone("00972501234567")).toBe("+972501234567");
-  });
-
-  it("keeps a 00-prefixed foreign number as international", () => {
-    expect(normalizeIlPhone("0044 20 7946 0958")).toBe("+442079460958");
+  it.each([
+    ["050-000-0101", "+972500000101"],
+    ["0500000101", "+972500000101"],
+    ["+972 50 000 0101", "+972500000101"],
+    ["972500000101", "+972500000101"],
+    ["+972 050-000-0101", "+972500000101"], // trunk zero after the country code
+    ["00972501234567", "+972501234567"], // 00 dial-out prefix
+    ["04-123-4567", "+97241234567"], // landline
+    ["+1 415 555 0100", "+14155550100"],
+    ["0044 20 7946 0958", "+442079460958"],
+    ["415-555-0100", "4155550100"], // foreign without a plus: digits only
+    ["", ""],
+  ])("normalizes %j to %j", (raw, stored) => {
+    expect(normalizeIlPhone(raw)).toBe(stored);
   });
 });
 

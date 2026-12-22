@@ -31,7 +31,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
-  const tourDay = await fetchTourDay(client, day);
+  const [tourDay, rules] = await Promise.all([
+    fetchTourDay(client, day),
+    fetchBusinessRules(client),
+  ]);
   if (!tourDay) {
     return NextResponse.json({ exists: false } satisfies AvailabilityResponse, {
       headers: { "Cache-Control": "no-store" },
@@ -39,11 +42,7 @@ export async function GET(request: Request) {
   }
 
   const today = israelTodayIso();
-  const summary = summarizeDay(
-    tourDay,
-    today,
-    await fetchBusinessRules(client),
-  );
+  const summary = summarizeDay(tourDay, today, rules);
   const body: AvailabilityResponse = {
     exists: true,
     approved: summary.approved,

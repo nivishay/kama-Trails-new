@@ -1,24 +1,25 @@
+import Form from "next/form";
 import Link from "next/link";
-import type { Route } from "next";
+import { PhoneLink } from "@/components/admin/black-canyon/phone-link";
 import { StatusPill } from "@/components/admin/black-canyon/status-pill";
 import { FlashBanner } from "@/components/admin/black-canyon/flash-banner";
+import { SubmitButton } from "@/components/admin/black-canyon/submit-button";
 import { FIELD_CLASS } from "@/components/admin/black-canyon/form-field";
 import { Button } from "@/components/ui/button";
 import {
   bookingFiltersQuery,
   readBookingFilters,
 } from "@/lib/admin/black-canyon/booking-filters";
+import { isCommitted, peopleIn } from "@/lib/admin/black-canyon/capacity";
 import { customerOpenAmount } from "@/lib/admin/black-canyon/debts";
 import { hebrewDateInContext } from "@/lib/admin/black-canyon/hebrew-dates";
 import { israelTodayIso } from "@/lib/admin/black-canyon/iso-dates";
 import { ils } from "@/lib/admin/black-canyon/money";
-import { displayIlPhone } from "@/lib/admin/black-canyon/phones";
 import {
   fetchBookings,
   type BookingWithDate,
 } from "@/lib/admin/black-canyon/queries";
 import {
-  COMMITTED_SEAT_STATUSES,
   PAYMENT_STATUS_LABEL,
   SEAT_STATUS,
   SEAT_STATUS_LABEL,
@@ -61,32 +62,20 @@ function RowActions({
   return (
     <span className="flex flex-wrap gap-x-4">
       <Link
-        href={editBookingPath(booking.id) as Route}
+        href={editBookingPath(booking.id)}
         className={`${LINK_CLASS} text-primary`}
       >
         עריכה
       </Link>
       {canCancel ? (
         <Link
-          href={cancelBookingPath(booking.id) as Route}
+          href={cancelBookingPath(booking.id)}
           className={`${LINK_CLASS} text-red-700`}
         >
           ביטול הזמנה
         </Link>
       ) : null}
     </span>
-  );
-}
-
-function PhoneLink({ phone }: { phone: string }) {
-  return (
-    <a
-      href={`tel:${phone}`}
-      dir="ltr"
-      className="whitespace-nowrap text-primary hover:underline"
-    >
-      {displayIlPhone(phone)}
-    </a>
   );
 }
 
@@ -119,7 +108,7 @@ function BookingTableRow({
     <tr className="border-t border-border align-top">
       <td className="px-3 py-3">
         <Link
-          href={dayPath(booking.tour_date) as Route}
+          href={dayPath(booking.tour_date)}
           className="font-medium whitespace-nowrap text-primary hover:underline"
         >
           {hebrewDateInContext(booking.tour_date, context.currentYear)}
@@ -164,7 +153,7 @@ function BookingCard({
       </div>
       <div className="mt-1 flex flex-wrap gap-x-3 text-muted-foreground">
         <Link
-          href={dayPath(booking.tour_date) as Route}
+          href={dayPath(booking.tour_date)}
           className="font-medium text-primary hover:underline"
         >
           {hebrewDateInContext(booking.tour_date, context.currentYear)}
@@ -209,9 +198,7 @@ export default async function BookingsPage({
     fromDate: upcomingOnly ? today : undefined,
   });
   const shown = bookings.slice(0, MAX_ROWS_SHOWN);
-  const committedPeople = bookings
-    .filter((booking) => COMMITTED_SEAT_STATUSES.includes(booking.seat_status))
-    .reduce((total, booking) => total + booking.participants, 0);
+  const committedPeople = peopleIn(bookings.filter(isCommitted));
 
   return (
     <div className="space-y-6">
@@ -219,11 +206,16 @@ export default async function BookingsPage({
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-ink">הזמנות</h1>
         <Button asChild>
-          <Link href={newBookingPath() as Route}>הזמנה חדשה +</Link>
+          <Link href={newBookingPath()}>הזמנה חדשה +</Link>
         </Button>
       </header>
 
-      <form method="get" className="flex flex-wrap items-end gap-3">
+      {/* Filters in place, without reloading the page. The key resets the inputs when the URL changes. */}
+      <Form
+        action={bookingsPath()}
+        key={bookingFiltersQuery(filters)}
+        className="flex flex-wrap items-end gap-3"
+      >
         <input
           type="search"
           name="q"
@@ -254,10 +246,8 @@ export default async function BookingsPage({
           <option value="">מהיום והלאה</option>
           <option value="all">כל התאריכים</option>
         </select>
-        <Button type="submit" variant="outline">
-          סינון
-        </Button>
-      </form>
+        <SubmitButton variant="outline">סינון</SubmitButton>
+      </Form>
 
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <p className="text-muted-foreground">
@@ -265,7 +255,7 @@ export default async function BookingsPage({
         </p>
         <p className="flex flex-wrap gap-x-4">
           <Link
-            href={bookingsPath() as Route}
+            href={bookingsPath()}
             className={`${LINK_CLASS} text-muted-foreground`}
           >
             נקה סינון

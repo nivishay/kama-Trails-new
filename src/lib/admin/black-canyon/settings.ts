@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { BlackCanyonError } from "./errors";
 import type { AbsenceReason } from "./queries";
+import { unwrapQuery } from "./rpc";
 
 // Writes for the settings screen: the business rules (a single row) and the absence-reason list.
 // Direct table writes — RLS lets only admins write, the CHECK constraints bound the values, and
@@ -20,19 +20,11 @@ export interface BusinessRulesInput {
 const BUSINESS_RULES_ROW_ID = 1;
 const REASON_ORDER_STEP = 10;
 
-function throwOnError(
-  error: { message: string; code?: string } | null,
-  action: string,
-): void {
-  if (error)
-    throw new BlackCanyonError(`${action}: ${error.message}`, error.code);
-}
-
 export async function updateBusinessRules(
   client: SupabaseClient,
   input: BusinessRulesInput,
 ): Promise<void> {
-  const { error } = await client
+  const result = await client
     .from("bc_business_rules")
     .update({
       cancellation_days_before: input.cancellationDaysBefore,
@@ -43,7 +35,7 @@ export async function updateBusinessRules(
       booking_retention_months: input.bookingRetentionMonths,
     })
     .eq("id", BUSINESS_RULES_ROW_ID);
-  throwOnError(error, "Failed to save business rules");
+  unwrapQuery(result, "Failed to save business rules");
 }
 
 export async function addAbsenceReason(
@@ -51,46 +43,23 @@ export async function addAbsenceReason(
   name: string,
   sortOrder: number,
 ): Promise<void> {
-  const { error } = await client
+  const result = await client
     .from("bc_absence_reasons")
     .insert({ name, sort_order: sortOrder });
-  throwOnError(error, "Failed to add absence reason");
+  unwrapQuery(result, "Failed to add absence reason");
 }
 
-export async function renameAbsenceReason(
+/** Rename, hide / show, or reorder a reason. */
+export async function updateAbsenceReason(
   client: SupabaseClient,
   reasonId: string,
-  name: string,
+  fields: Partial<Pick<AbsenceReason, "name" | "is_active" | "sort_order">>,
 ): Promise<void> {
-  const { error } = await client
+  const result = await client
     .from("bc_absence_reasons")
-    .update({ name })
+    .update(fields)
     .eq("id", reasonId);
-  throwOnError(error, "Failed to rename absence reason");
-}
-
-export async function setAbsenceReasonActive(
-  client: SupabaseClient,
-  reasonId: string,
-  isActive: boolean,
-): Promise<void> {
-  const { error } = await client
-    .from("bc_absence_reasons")
-    .update({ is_active: isActive })
-    .eq("id", reasonId);
-  throwOnError(error, "Failed to change absence reason visibility");
-}
-
-export async function setAbsenceReasonOrder(
-  client: SupabaseClient,
-  reasonId: string,
-  sortOrder: number,
-): Promise<void> {
-  const { error } = await client
-    .from("bc_absence_reasons")
-    .update({ sort_order: sortOrder })
-    .eq("id", reasonId);
-  throwOnError(error, "Failed to reorder absence reason");
+  unwrapQuery(result, "Failed to update absence reason");
 }
 
 /** Sort order for a new reason: after every existing one. */

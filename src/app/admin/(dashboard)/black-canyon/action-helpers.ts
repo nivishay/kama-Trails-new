@@ -1,4 +1,3 @@
-import { isUuidLike } from "@/lib/admin/black-canyon/ids";
 import { userMessage } from "@/lib/admin/black-canyon/errors";
 
 // Small helpers shared by the Black Canyon server-action files. (A "use server" file may only
@@ -6,13 +5,11 @@ import { userMessage } from "@/lib/admin/black-canyon/errors";
 
 export type BlackCanyonFormState = {
   error?: string;
-  saved?: boolean;
+  /** Shown under the form after a save that stays on the page. */
   message?: string;
 };
 
 export const MISSING_RECORD_ERROR = "הרשומה לא נמצאה.";
-
-export const isUuid = isUuidLike;
 
 export function failed(error: string): BlackCanyonFormState {
   return { error };

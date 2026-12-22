@@ -1,14 +1,15 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { describeAuditRow, type ChangeLogEntry } from "./change-log";
 import { unwrapQuery } from "./rpc";
 import { phoneSearchDigits } from "./phones";
 import { COMMITTED_SEAT_STATUSES } from "./types";
-import type { DebtReservation } from "./debts";
+import type { BookingMoney } from "./debts";
 import type {
   AuditLogRow,
   BookingRow,
   BusinessRulesRow,
   ReservationWithChildren,
+  ReservationWithDate,
   SeatStatus,
   TourDayData,
 } from "./types";
@@ -43,6 +44,28 @@ export interface AbsenceReason {
   sort_order: number;
   /** Hidden reasons stay on the bookings that used them but are not offered for new ones. */
   is_active: boolean;
+}
+
+// PostgREST caps every response (max_rows, 1,000 by default), so a single request would silently
+// drop rows, and understate debts, once the business outgrows it.
+const MAX_ROWS_PER_REQUEST = 1000;
+
+/** Every row of a query, page by page. The query must have a stable order. */
+async function fetchAllPages<Row>(
+  fetchPage: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: unknown; error: PostgrestError | null }>,
+  failure: string,
+  pageSize = MAX_ROWS_PER_REQUEST,
+): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const result = await fetchPage(from, from + pageSize - 1);
+    const page = unwrapQuery(result, failure) as Row[];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
 }
 
 /** Tour days in [from, to] (inclusive, "YYYY-MM-DD"), oldest first, with everything summaries need. */
@@ -103,35 +126,49 @@ export async function fetchAbsenceReasons(
   return unwrapQuery(result, "Failed to load absence reasons") ?? [];
 }
 
-/** Every active (held or confirmed) booking on any day — the input to the customer-debt card. */
+/** The money on every active (held or confirmed) booking — the input to the customer-debt card. */
 export async function fetchActiveBookings(
   client: SupabaseClient,
-): Promise<BookingRow[]> {
-  const result = await client
-    .from("bc_bookings")
-    .select(BOOKING_COLUMNS)
-    .in("seat_status", [...COMMITTED_SEAT_STATUSES]);
-  return unwrapQuery(
-    result,
+): Promise<(BookingMoney & { id: string })[]> {
+  return fetchAllPages(
+    (from, to) =>
+      client
+        .from("bc_bookings")
+        .select("id, seat_status, price_total, amount_paid")
+        .in("seat_status", [...COMMITTED_SEAT_STATUSES])
+        .order("id")
+        .range(from, to),
     "Failed to load bookings",
-  ) as unknown as BookingRow[];
+  );
+}
+
+const RESERVATION_WITH_DATE = `${RESERVATION_WITH_CHILDREN}, day:bc_tour_days(date)`;
+
+type ReservationWithDayJoin = ReservationWithChildren & {
+  day: { date: string };
+};
+
+function flattenReservationDate(
+  row: ReservationWithDayJoin,
+): ReservationWithDate {
+  const { day, ...reservation } = row;
+  return { ...reservation, tour_date: day.date };
 }
 
 /** Every reservation with its payments and its tour date — the input to the authority debts. */
 export async function fetchDebtReservations(
   client: SupabaseClient,
-): Promise<DebtReservation[]> {
-  const result = await client
-    .from("bc_authority_reservations")
-    .select(`${RESERVATION_WITH_CHILDREN}, day:bc_tour_days(date)`);
-  const rows = unwrapQuery(
-    result,
+): Promise<ReservationWithDate[]> {
+  const rows = await fetchAllPages<ReservationWithDayJoin>(
+    (from, to) =>
+      client
+        .from("bc_authority_reservations")
+        .select(RESERVATION_WITH_DATE)
+        .order("id")
+        .range(from, to),
     "Failed to load reservations",
-  ) as unknown as Array<ReservationWithChildren & { day: { date: string } }>;
-  return rows.map(({ day, ...reservation }) => ({
-    ...reservation,
-    tour_date: day.date,
-  }));
+  );
+  return rows.map(flattenReservationDate);
 }
 
 /** The latest narrated changes to a day's bookings and reservations, newest first. */
@@ -206,41 +243,27 @@ function searchClause(search: string): string | null {
   return clauses.length > 0 ? clauses.join(",") : null;
 }
 
-// PostgREST caps every response (max_rows, 1,000 by default), so a single request would silently
-// drop bookings once the business outgrows it. Page explicitly, ordered by id for stable pages.
-const BOOKINGS_PAGE_SIZE = 1000;
-
 /** Bookings matching the filters, soonest tour first (sorted here: PostgREST can't order by a nested date). */
 export async function fetchBookings(
   client: SupabaseClient,
   filters: BookingFilters = {},
-  pageSize = BOOKINGS_PAGE_SIZE,
+  pageSize = MAX_ROWS_PER_REQUEST,
 ): Promise<BookingWithDate[]> {
-  const rows: BookingWithTourJoin[] = [];
-  for (let offset = 0; ; offset += pageSize) {
-    const page = await fetchBookingsPage(client, filters, { offset, pageSize });
-    rows.push(...page);
-    if (page.length < pageSize) break;
-  }
-  return rows.map(flattenTourDate).sort(byTourDateThenName);
-}
-
-async function fetchBookingsPage(
-  client: SupabaseClient,
-  filters: BookingFilters,
-  { offset, pageSize }: { offset: number; pageSize: number },
-): Promise<BookingWithTourJoin[]> {
-  let query = client.from("bc_bookings").select(BOOKING_WITH_DATE);
-  if (filters.seatStatus) query = query.eq("seat_status", filters.seatStatus);
-  if (filters.fromDate) query = query.gte("tour.day.date", filters.fromDate);
   const clause = filters.search ? searchClause(filters.search) : null;
-  if (clause) query = query.or(clause);
-
-  const result = await query.order("id").range(offset, offset + pageSize - 1);
-  return unwrapQuery(
-    result,
+  const rows = await fetchAllPages<BookingWithTourJoin>(
+    (from, to) => {
+      let query = client.from("bc_bookings").select(BOOKING_WITH_DATE);
+      if (filters.seatStatus)
+        query = query.eq("seat_status", filters.seatStatus);
+      if (filters.fromDate)
+        query = query.gte("tour.day.date", filters.fromDate);
+      if (clause) query = query.or(clause);
+      return query.order("id").range(from, to);
+    },
     "Failed to load bookings",
-  ) as unknown as BookingWithTourJoin[];
+    pageSize,
+  );
+  return rows.map(flattenTourDate).sort(byTourDateThenName);
 }
 
 function byTourDateThenName(a: BookingWithDate, b: BookingWithDate): number {
@@ -267,10 +290,6 @@ export async function fetchBooking(
   return row ? flattenTourDate(row) : null;
 }
 
-export interface ReservationWithDate extends ReservationWithChildren {
-  tour_date: string;
-}
-
 /** One reservation with its changes, payments and tour date, or null if it does not exist. */
 export async function fetchReservation(
   client: SupabaseClient,
@@ -278,12 +297,12 @@ export async function fetchReservation(
 ): Promise<ReservationWithDate | null> {
   const result = await client
     .from("bc_authority_reservations")
-    .select(`${RESERVATION_WITH_CHILDREN}, day:bc_tour_days(date)`)
+    .select(RESERVATION_WITH_DATE)
     .eq("id", reservationId)
     .maybeSingle();
-  const row = unwrapQuery(result, "Failed to load reservation") as unknown as
-    (ReservationWithChildren & { day: { date: string } }) | null;
-  if (!row) return null;
-  const { day, ...reservation } = row;
-  return { ...reservation, tour_date: day.date };
+  const row = unwrapQuery(
+    result,
+    "Failed to load reservation",
+  ) as unknown as ReservationWithDayJoin | null;
+  return row ? flattenReservationDate(row) : null;
 }

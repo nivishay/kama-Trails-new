@@ -18,6 +18,36 @@ export function text(fields: FormFields, name: string): string {
   return String(fields.get(name) ?? "").trim();
 }
 
+const MAX_REFERENCE_LENGTH = 60;
+const MAX_NOTE_LENGTH = 200;
+
+function boundedText(
+  value: string,
+  max: number,
+  label: string,
+): ParseResult<string> {
+  return value.length > max
+    ? fail(`${label} ארוכה מדי (עד ${max} תווים).`)
+    : { ok: true, value };
+}
+
+/** An INPA reference number, as typed. */
+export function referenceField(fields: FormFields): ParseResult<string> {
+  return boundedText(
+    text(fields, "reference"),
+    MAX_REFERENCE_LENGTH,
+    "האסמכתה",
+  );
+}
+
+/** A one-line note (absence, payment). */
+export function noteField(
+  fields: FormFields,
+  name: string,
+): ParseResult<string> {
+  return boundedText(text(fields, name), MAX_NOTE_LENGTH, "ההערה");
+}
+
 /** A whole number from the field, or null when it is blank or not a plain integer. */
 export function wholeNumber(fields: FormFields, name: string): number | null {
   const raw = text(fields, name);
@@ -25,7 +55,6 @@ export function wholeNumber(fields: FormFields, name: string): number | null {
   return Number(raw);
 }
 
-/** A non-negative amount (ILS) with up to two decimals. */
 // Far above any real Black Canyon amount, and below the DB's numeric(10,2) limit, so an extra
 // zero gets a clear form error instead of a generic database failure.
 export const MAX_AMOUNT_SHEKELS = 1_000_000;

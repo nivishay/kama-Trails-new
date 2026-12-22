@@ -2,6 +2,14 @@
 
 export const BLACK_CANYON_ROOT = "/admin/black-canyon";
 
+export const NEW_TOUR_DAY_PATH = `${BLACK_CANYON_ROOT}/day/new`;
+
+/** The month calendar; the current month when no month is given. */
+export function calendarPath(target?: { year: number; month: number }): string {
+  const root = `${BLACK_CANYON_ROOT}/calendar`;
+  return target ? `${root}/${target.year}/${target.month}` : root;
+}
+
 export function dayPath(date: string): string {
   return `${BLACK_CANYON_ROOT}/day/${date}`;
 }

@@ -1,9 +1,18 @@
-import type { Route } from "next";
-import { redirect } from "next/navigation";
 import { israelTodayIso } from "@/lib/admin/black-canyon/iso-dates";
+import CalendarMonthPage from "./[year]/[month]/page";
 
-// /admin/black-canyon/calendar → the current month, by Israel's calendar.
-export default function CalendarIndexPage() {
-  const [year, month] = israelTodayIso().split("-").map(Number);
-  redirect(`/admin/black-canyon/calendar/${year}/${month}` as Route);
+// The current month, by Israel's calendar. Rendered here rather than by a redirect, which would
+// cost every click on the calendar tab a second request.
+export default function CalendarIndexPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ filter?: string }>;
+}) {
+  const [year, month] = israelTodayIso().split("-");
+  return (
+    <CalendarMonthPage
+      params={Promise.resolve({ year, month })}
+      searchParams={searchParams}
+    />
+  );
 }

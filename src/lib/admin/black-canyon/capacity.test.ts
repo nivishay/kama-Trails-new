@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approvedSeats, seatCounts, totalSeatCounts } from "./capacity";
+import { approvedSeats, seatCounts } from "./capacity";
 import { makeBooking, makeChange, makeDay, makeReservation } from "./testing";
 import {
   CHANGE_KIND,
@@ -27,17 +27,14 @@ describe("seatCounts", () => {
     expect(counts.committedUnpaid).toBe(6);
   });
 
-  it("inquiry does not count as committed", () => {
-    const day = makeDay({ bookings: [makeBooking(5, SEAT_STATUS.INQUIRY)] });
+  it.each([SEAT_STATUS.INQUIRY, SEAT_STATUS.CANCELLED])(
+    "%s booking does not count as committed",
+    (status) => {
+      const day = makeDay({ bookings: [makeBooking(5, status)] });
 
-    expect(seatCounts(day).committed).toBe(0);
-  });
-
-  it("cancelled booking does not count as committed", () => {
-    const day = makeDay({ bookings: [makeBooking(5, SEAT_STATUS.CANCELLED)] });
-
-    expect(seatCounts(day).committed).toBe(0);
-  });
+      expect(seatCounts(day).committed).toBe(0);
+    },
+  );
 
   it("paid bookings are committed but not unpaid", () => {
     const day = makeDay({
@@ -91,128 +88,25 @@ describe("seatCounts", () => {
 });
 
 describe("approvedSeats", () => {
-  it("submitted reservation adds no seats", () => {
-    const reservation = makeReservation({
-      status: RESERVATION_STATUS.SUBMITTED,
-      seats_approved: null,
-    });
-
-    expect(approvedSeats(reservation)).toBe(0);
+  it.each([
+    { status: RESERVATION_STATUS.SUBMITTED, seats_approved: null },
+    { status: RESERVATION_STATUS.CANCELLED_BY_AUTHORITY },
+  ])("is zero for a reservation that is $status", (fields) => {
+    expect(approvedSeats(makeReservation(fields))).toBe(0);
   });
 
-  it("requested cancel change keeps seats", () => {
-    const reservation = makeReservation({
-      changes: [
-        makeChange({
-          kind: CHANGE_KIND.CANCEL,
-          status: CHANGE_STATUS.REQUESTED,
-        }),
-      ],
-    });
+  const { REDUCE, INCREASE, CANCEL } = CHANGE_KIND;
+  const { REQUESTED, APPROVED, REJECTED } = CHANGE_STATUS;
+  it.each([
+    [REQUESTED, CANCEL, 0, 20],
+    [APPROVED, CANCEL, 0, 0],
+    [APPROVED, REDUCE, -4, 16],
+    [APPROVED, INCREASE, 3, 23],
+    [REJECTED, REDUCE, -10, 20],
+    [APPROVED, REDUCE, -99, 0], // never below zero
+  ])("20 seats with a(n) %s %s of %i → %i", (status, kind, delta, seats) => {
+    const change = makeChange({ kind, seats_delta: delta, status });
 
-    expect(approvedSeats(reservation)).toBe(20);
-  });
-
-  it("approved reduce change lowers seats", () => {
-    const reservation = makeReservation({
-      changes: [
-        makeChange({
-          kind: CHANGE_KIND.REDUCE,
-          seats_delta: -4,
-          status: CHANGE_STATUS.APPROVED,
-        }),
-      ],
-    });
-
-    expect(approvedSeats(reservation)).toBe(16);
-  });
-
-  it("approved increase change raises seats", () => {
-    const reservation = makeReservation({
-      changes: [
-        makeChange({
-          kind: CHANGE_KIND.INCREASE,
-          seats_delta: 3,
-          status: CHANGE_STATUS.APPROVED,
-        }),
-      ],
-    });
-
-    expect(approvedSeats(reservation)).toBe(23);
-  });
-
-  it("approved cancel change zeroes the reservation", () => {
-    const reservation = makeReservation({
-      changes: [
-        makeChange({
-          kind: CHANGE_KIND.CANCEL,
-          status: CHANGE_STATUS.APPROVED,
-        }),
-      ],
-    });
-
-    expect(approvedSeats(reservation)).toBe(0);
-  });
-
-  it("ignores rejected changes", () => {
-    const reservation = makeReservation({
-      changes: [
-        makeChange({
-          kind: CHANGE_KIND.REDUCE,
-          seats_delta: -10,
-          status: CHANGE_STATUS.REJECTED,
-        }),
-      ],
-    });
-
-    expect(approvedSeats(reservation)).toBe(20);
-  });
-
-  it("never goes below zero", () => {
-    const reservation = makeReservation({
-      changes: [
-        makeChange({
-          kind: CHANGE_KIND.REDUCE,
-          seats_delta: -99,
-          status: CHANGE_STATUS.APPROVED,
-        }),
-      ],
-    });
-
-    expect(approvedSeats(reservation)).toBe(0);
-  });
-
-  it("is zero for an authority-cancelled reservation", () => {
-    const reservation = makeReservation({
-      status: RESERVATION_STATUS.CANCELLED_BY_AUTHORITY,
-    });
-
-    expect(approvedSeats(reservation)).toBe(0);
-  });
-});
-
-describe("totalSeatCounts", () => {
-  it("adds several days together", () => {
-    const first = seatCounts(
-      makeDay({ seats: 10, bookings: [makeBooking(4)] }),
-    );
-    const second = seatCounts(
-      makeDay({ seats: 6, bookings: [makeBooking(8)] }),
-    );
-
-    expect(totalSeatCounts([first, second])).toMatchObject({
-      approved: 16,
-      committed: 12,
-      balance: 4,
-    });
-  });
-
-  it("is all zeros for no days", () => {
-    expect(totalSeatCounts([])).toEqual({
-      approved: 0,
-      committed: 0,
-      committedUnpaid: 0,
-      balance: 0,
-    });
+    expect(approvedSeats(makeReservation({ changes: [change] }))).toBe(seats);
   });
 });

@@ -10,7 +10,6 @@ import {
   POSTGRES_CHECK_VIOLATION,
   admin,
   adminSession,
-  createTourDay,
   nonAdminSession,
   randomIsoDate,
 } from "./helpers";
@@ -20,15 +19,13 @@ import {
 // it, assert, and restore it. Other test files never assert on a defaulted price.
 
 let client: SupabaseClient;
-let originalRules: {
+interface Prices {
   default_price_per_seat: number | null;
   customer_price_per_person: number | null;
-};
+}
+let originalRules: Prices;
 
-async function setPrices(prices: {
-  default_price_per_seat: number | null;
-  customer_price_per_person: number | null;
-}) {
+async function setPrices(prices: Prices) {
   const { error } = await admin
     .from("bc_business_rules")
     .update(prices)
@@ -50,117 +47,50 @@ afterAll(async () => {
   await setPrices(originalRules);
 });
 
-async function bookingOn(
-  date: string,
-  participants: number,
-  priceTotal?: number | null,
-) {
-  return createBooking(client, {
-    day: date,
-    contactName: "לקוח",
-    phone: "+972500000101",
-    participants,
-    priceTotal,
-  });
-}
-
 describe("customer price default", () => {
-  it("is prefilled from the price per person when no price is given", async () => {
-    await setPrices({
-      default_price_per_seat: null,
-      customer_price_per_person: 250,
-    });
-    const day = await createTourDay();
+  it.each([
+    ["is the price per person times the participants", 250, 4, undefined, 1000],
+    ["does not override an explicit price", 250, 4, 900, 900],
+    ["stays unset — not zero — without a rule", null, 4, undefined, null],
+    ["keeps cents exact", 99.99, 3, undefined, 299.97],
+  ])(
+    "%s",
+    async (_name, pricePerPerson, participants, priceTotal, expected) => {
+      await setPrices({
+        default_price_per_seat: null,
+        customer_price_per_person: pricePerPerson,
+      });
 
-    const booking = await bookingOn(day.date, 4);
+      const booking = await createBooking(client, {
+        day: randomIsoDate(),
+        contactName: "לקוח",
+        phone: "+972500000101",
+        participants,
+        priceTotal,
+      });
 
-    expect(booking.price_total).toBe(1000);
-  });
-
-  it("does not override an explicit price", async () => {
-    await setPrices({
-      default_price_per_seat: null,
-      customer_price_per_person: 250,
-    });
-    const day = await createTourDay();
-
-    const booking = await bookingOn(day.date, 4, 900);
-
-    expect(booking.price_total).toBe(900);
-  });
-
-  it("leaves the price unset — not zero — when the rule is not set", async () => {
-    await setPrices({
-      default_price_per_seat: null,
-      customer_price_per_person: null,
-    });
-    const day = await createTourDay();
-
-    const booking = await bookingOn(day.date, 4);
-
-    expect(booking.price_total).toBeNull();
-  });
-
-  it("keeps cents exact", async () => {
-    await setPrices({
-      default_price_per_seat: null,
-      customer_price_per_person: 99.99,
-    });
-    const day = await createTourDay();
-
-    const booking = await bookingOn(day.date, 3);
-
-    expect(booking.price_total).toBe(299.97);
-  });
+      expect(booking.price_total).toBe(expected);
+    },
+  );
 });
 
 describe("authority amount default", () => {
-  it("is the price per seat times the seats when no amount is given", async () => {
+  it.each([
+    ["is the price per seat times the seats", 150, undefined, 3000],
+    ["does not override an explicit amount", 150, 2500, 2500],
+    ["stays unset — not zero — without a rule", null, undefined, null],
+  ])("%s", async (_name, pricePerSeat, amountDue, expected) => {
     await setPrices({
-      default_price_per_seat: 150,
+      default_price_per_seat: pricePerSeat,
       customer_price_per_person: null,
     });
 
-    const reservation = await addReservation(
-      client,
-      randomIsoDate(4000, 8000),
-      { seats: 20 },
-    );
-
-    expect(reservation.amount_due).toBe(3000);
-  });
-
-  it("does not override an explicit amount", async () => {
-    await setPrices({
-      default_price_per_seat: 150,
-      customer_price_per_person: null,
+    const reservation = await addReservation(client, randomIsoDate(), {
+      seats: 20,
+      amountDue,
     });
 
-    const reservation = await addReservation(
-      client,
-      randomIsoDate(4000, 8000),
-      {
-        seats: 20,
-        amountDue: 2500,
-      },
-    );
-
-    expect(reservation.amount_due).toBe(2500);
-  });
-
-  it("leaves the amount unset — not zero — when the rule is not set", async () => {
-    await setPrices({
-      default_price_per_seat: null,
-      customer_price_per_person: null,
-    });
-
-    const reservation = await addReservation(
-      client,
-      randomIsoDate(4000, 8000),
-      { seats: 20 },
-    );
-
-    expect(reservation.amount_due).toBeNull();
+    expect(reservation.amount_due).toBe(expected);
   });
 });
 

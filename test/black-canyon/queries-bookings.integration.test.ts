@@ -31,16 +31,21 @@ function uniqueName(): string {
   ).join("");
 }
 
+function book(day: string, contactName: string, fields = {}) {
+  return createBooking(client, {
+    day,
+    contactName,
+    phone: "+972501112233",
+    participants: 2,
+    ...fields,
+  });
+}
+
 describe("fetchBookings", () => {
   it("finds a booking by name and carries its tour date", async () => {
     const date = randomIsoDate(4000, 5000);
     const name = uniqueName();
-    await createBooking(client, {
-      day: date,
-      contactName: name,
-      phone: "+972501112233",
-      participants: 3,
-    });
+    await book(date, name, { participants: 3 });
 
     const found = await fetchBookings(client, { search: name });
 
@@ -51,12 +56,7 @@ describe("fetchBookings", () => {
   it("finds a booking by a local-format phone fragment", async () => {
     const date = randomIsoDate(5001, 5500);
     const digits = String(Math.floor(1000000 + Math.random() * 8999999));
-    await createBooking(client, {
-      day: date,
-      contactName: uniqueName(),
-      phone: `+97250${digits}`,
-      participants: 2,
-    });
+    await book(date, uniqueName(), { phone: `+97250${digits}` });
 
     const found = await fetchBookings(client, { search: `050-${digits}` });
 
@@ -72,13 +72,7 @@ describe("fetchBookings", () => {
   it("filters by seat status and by from-date", async () => {
     const date = randomIsoDate(5501, 6000);
     const name = uniqueName();
-    const booking = await createBooking(client, {
-      day: date,
-      contactName: name,
-      phone: "+972501112244",
-      participants: 2,
-      seatStatus: "confirmed",
-    });
+    const booking = await book(date, name, { seatStatus: "confirmed" });
     await fullCancel(client, booking.id);
 
     const cancelled = await fetchBookings(client, {
@@ -104,12 +98,7 @@ describe("fetchBookings", () => {
     const dates = [randomIsoDate(6001, 6100), randomIsoDate(6200, 6300)];
     const name = uniqueName();
     for (const day of [...dates].reverse()) {
-      await createBooking(client, {
-        day,
-        contactName: name,
-        phone: "+972501112255",
-        participants: 1,
-      });
+      await book(day, name, { participants: 1 });
     }
 
     const found = await fetchBookings(client, { search: name });
@@ -124,12 +113,7 @@ describe("fetchBookings paging", () => {
     const name = uniqueName();
     const day = randomIsoDate(6600, 6700);
     for (let index = 0; index < 3; index += 1) {
-      await createBooking(client, {
-        day,
-        contactName: name,
-        phone: "+972501112277",
-        participants: 1,
-      });
+      await book(day, name, { participants: 1 });
     }
 
     const found = await fetchBookings(client, { search: name }, 2);
@@ -142,12 +126,7 @@ describe("fetchBookings paging", () => {
 describe("fetchBooking", () => {
   it("returns the booking with its date, or null for an unknown id", async () => {
     const date = randomIsoDate(6400, 6500);
-    const created = await createBooking(client, {
-      day: date,
-      contactName: uniqueName(),
-      phone: "+972501112266",
-      participants: 2,
-    });
+    const created = await book(date, uniqueName());
 
     expect(await fetchBooking(client, created.id)).toMatchObject({
       id: created.id,

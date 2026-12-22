@@ -1,8 +1,12 @@
 import { ActionForm } from "@/components/admin/black-canyon/action-form";
-import { AnonymizeCheck } from "@/components/admin/black-canyon/anonymize-check";
-import { FIELD_CLASS, Field } from "@/components/admin/black-canyon/form-field";
+import {
+  AmountField,
+  FIELD_CLASS,
+  InputField,
+  NumberField,
+} from "@/components/admin/black-canyon/form-field";
 import { FlashBanner } from "@/components/admin/black-canyon/flash-banner";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/admin/black-canyon/submit-button";
 import {
   fetchAbsenceReasons,
   fetchBusinessRules,
@@ -44,75 +48,52 @@ export default async function SettingsPage() {
           submitLabel="שמירת הגדרות"
           className="mt-4 max-w-lg space-y-4"
         >
-          <Field label="ימי ביטול לפני הטיול">
-            <input
-              type="number"
-              name="cancellation_days_before"
-              inputMode="numeric"
-              min={0}
-              max={365}
-              required
-              defaultValue={rules.cancellation_days_before}
-              className={FIELD_CLASS}
-            />
-          </Field>
-          <Field label="שעת סיום לביטול" hint="אופציונלי. ריק = שעה לא מאומתת.">
-            <input
-              type="time"
-              name="cancellation_cutoff_time"
-              defaultValue={
-                rules.cancellation_cutoff_time?.slice(
-                  0,
-                  CUTOFF_DISPLAY_LENGTH,
-                ) ?? ""
-              }
-              className={FIELD_CLASS}
-            />
-          </Field>
-          <Field label="כמה ימים מראש להתריע">
-            <input
-              type="number"
-              name="deadline_warning_days"
-              inputMode="numeric"
-              min={0}
-              max={365}
-              required
-              defaultValue={rules.deadline_warning_days}
-              className={FIELD_CLASS}
-            />
-          </Field>
-          <Field label="מחיר לרשות למקום (₪)" hint="ריק = לא הוגדר.">
-            <input
-              type="text"
-              name="default_price_per_seat"
-              inputMode="decimal"
-              defaultValue={rules.default_price_per_seat ?? ""}
-              className={FIELD_CLASS}
-            />
-          </Field>
-          <Field label="מחיר ללקוח למשתתף (₪)" hint="ריק = לא הוגדר.">
-            <input
-              type="text"
-              name="customer_price_per_person"
-              inputMode="decimal"
-              defaultValue={rules.customer_price_per_person ?? ""}
-              className={FIELD_CLASS}
-            />
-          </Field>
-          <Field
+          <NumberField
+            label="ימי ביטול לפני הטיול"
+            name="cancellation_days_before"
+            min={0}
+            max={365}
+            required
+            defaultValue={rules.cancellation_days_before}
+          />
+          <InputField
+            label="שעת סיום לביטול"
+            hint="אופציונלי. ריק = שעה לא מאומתת."
+            type="time"
+            name="cancellation_cutoff_time"
+            defaultValue={
+              rules.cancellation_cutoff_time?.slice(0, CUTOFF_DISPLAY_LENGTH) ??
+              ""
+            }
+          />
+          <NumberField
+            label="כמה ימים מראש להתריע"
+            name="deadline_warning_days"
+            min={0}
+            max={365}
+            required
+            defaultValue={rules.deadline_warning_days}
+          />
+          <AmountField
+            label="מחיר לרשות למקום (₪)"
+            hint="ריק = לא הוגדר."
+            name="default_price_per_seat"
+            defaultValue={rules.default_price_per_seat ?? ""}
+          />
+          <AmountField
+            label="מחיר ללקוח למשתתף (₪)"
+            hint="ריק = לא הוגדר."
+            name="customer_price_per_person"
+            defaultValue={rules.customer_price_per_person ?? ""}
+          />
+          <NumberField
             label="תקופת שמירת הזמנות (חודשים)"
             hint="ריק = לעולם לא להסיר פרטים אישיים. כרגע אין הרצה אוטומטית."
-          >
-            <input
-              type="number"
-              name="booking_retention_months"
-              inputMode="numeric"
-              min={1}
-              max={120}
-              defaultValue={rules.booking_retention_months ?? ""}
-              className={FIELD_CLASS}
-            />
-          </Field>
+            name="booking_retention_months"
+            min={1}
+            max={120}
+            defaultValue={rules.booking_retention_months ?? ""}
+          />
         </ActionForm>
       </section>
 
@@ -144,26 +125,24 @@ export default async function SettingsPage() {
               </ActionForm>
               <div className="flex items-center gap-2">
                 <form action={moveReasonAction.bind(null, reason.id, "up")}>
-                  <Button
-                    type="submit"
+                  <SubmitButton
                     variant="ghost"
                     className="size-11 p-0 text-lg"
                     disabled={index === 0}
                     aria-label="הזזה למעלה"
                   >
                     ↑
-                  </Button>
+                  </SubmitButton>
                 </form>
                 <form action={moveReasonAction.bind(null, reason.id, "down")}>
-                  <Button
-                    type="submit"
+                  <SubmitButton
                     variant="ghost"
                     className="size-11 p-0 text-lg"
                     disabled={index === reasons.length - 1}
                     aria-label="הזזה למטה"
                   >
                     ↓
-                  </Button>
+                  </SubmitButton>
                 </form>
                 <form
                   action={setReasonActiveAction.bind(
@@ -172,9 +151,9 @@ export default async function SettingsPage() {
                     !reason.is_active,
                   )}
                 >
-                  <Button type="submit" variant="outline">
+                  <SubmitButton variant="outline">
                     {reason.is_active ? "הסתרה" : "הצגה"}
-                  </Button>
+                  </SubmitButton>
                 </form>
                 {!reason.is_active ? (
                   <span className="text-xs text-muted-foreground">מוסתרת</span>
@@ -188,15 +167,13 @@ export default async function SettingsPage() {
           submitLabel="הוספת סיבה"
           className="mt-4 flex max-w-lg flex-wrap items-end gap-3"
         >
-          <Field label="סיבה חדשה">
-            <input
-              type="text"
-              name="name"
-              maxLength={60}
-              required
-              className={FIELD_CLASS}
-            />
-          </Field>
+          <InputField
+            label="סיבה חדשה"
+            type="text"
+            name="name"
+            maxLength={60}
+            required
+          />
         </ActionForm>
       </section>
 
@@ -206,7 +183,12 @@ export default async function SettingsPage() {
           לפי תקופת השמירה שהוגדרה. הכפתור רק סופר מה היה מושפע — הוא לא משנה
           כלום.
         </p>
-        <AnonymizeCheck action={anonymizeDryRunAction} />
+        <ActionForm
+          action={anonymizeDryRunAction}
+          submitLabel="בדיקת הסרת פרטים"
+          pendingLabel="בודק…"
+          submitVariant="outline"
+        />
       </section>
     </div>
   );

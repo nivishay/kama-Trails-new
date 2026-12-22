@@ -1,18 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { admin, adminSession, createBooking, createTourDay } from "./helpers";
+import {
+  admin,
+  adminSession,
+  auditRowsFor,
+  createBooking,
+  createTourDay,
+} from "./helpers";
 
 // bc_audit_log is written by a trigger on every bc_* data table (design §4.2) and powers the day
 // page's "עדכונים אחרונים". The actor is the signed-in admin (auth.uid()/email snapshot).
-
-async function auditRowsFor(rowId: string) {
-  const { data, error } = await admin
-    .from("bc_audit_log")
-    .select("*")
-    .eq("row_id", rowId)
-    .order("id");
-  if (error) throw new Error(`read audit log failed: ${error.message}`);
-  return data ?? [];
-}
 
 async function adminUserId(): Promise<string> {
   const client = await adminSession();

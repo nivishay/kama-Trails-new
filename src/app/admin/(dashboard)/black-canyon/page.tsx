@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { PageTitle } from "@/components/admin/black-canyon/page-header";
 import { StatCard } from "@/components/admin/black-canyon/stat-card";
 import { StatusPill } from "@/components/admin/black-canyon/status-pill";
 import { FillBar } from "@/components/admin/black-canyon/fill-bar";
@@ -20,12 +21,13 @@ import {
 } from "@/lib/admin/black-canyon/hebrew-dates";
 import { israelTodayIso } from "@/lib/admin/black-canyon/iso-dates";
 import { ils } from "@/lib/admin/black-canyon/money";
-import type { Route } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
-  BLACK_CANYON_ROOT,
+  NEW_TOUR_DAY_PATH,
   bookingsPath,
+  calendarPath,
+  dayPath,
   debtsPath,
   newBookingPath,
 } from "./paths";
@@ -35,10 +37,6 @@ import type {
 } from "@/lib/admin/black-canyon/attention";
 
 // "מבט כללי" — the one-picture home. Read-only: it never changes data.
-
-function dayHref(date: string): Route {
-  return `/admin/black-canyon/day/${date}` as Route;
-}
 
 function AttentionPanel({ items }: { items: AttentionItem[] }) {
   return (
@@ -56,7 +54,7 @@ function AttentionPanel({ items }: { items: AttentionItem[] }) {
           {items.map((item) => (
             <li key={item.summary.date}>
               <Link
-                href={dayHref(item.summary.date)}
+                href={dayPath(item.summary.date)}
                 className="flex items-center gap-3 py-3 transition-colors hover:bg-muted/50"
               >
                 <span className="w-16 shrink-0 text-sm font-semibold text-ink">
@@ -92,7 +90,7 @@ function NextToursPanel({ tours }: { tours: DaySummary[] }) {
         <p className="mt-3 text-sm text-muted-foreground">
           אין טיולים ב־30 הימים הקרובים.{" "}
           <Link
-            href={`${BLACK_CANYON_ROOT}/day/new` as Route}
+            href={NEW_TOUR_DAY_PATH}
             className="font-medium text-primary hover:underline"
           >
             הוספת תאריך
@@ -102,7 +100,7 @@ function NextToursPanel({ tours }: { tours: DaySummary[] }) {
         <ul className="mt-3 space-y-4">
           {tours.map((tour) => (
             <li key={tour.date}>
-              <Link href={dayHref(tour.date)} className="block">
+              <Link href={dayPath(tour.date)} className="block">
                 <div className="flex items-baseline justify-between gap-2 text-sm">
                   <span className="font-semibold text-ink">
                     {hebrewShortDate(tour.date)} · יום{" "}
@@ -125,9 +123,8 @@ function NextToursPanel({ tours }: { tours: DaySummary[] }) {
 export default async function BlackCanyonHomePage() {
   const client = await createSupabaseServerClient();
   const today = israelTodayIso();
-  const rules = await fetchBusinessRules(client);
-
-  const [days, activeBookings, debtReservations] = await Promise.all([
+  const [rules, days, activeBookings, debtReservations] = await Promise.all([
+    fetchBusinessRules(client),
     fetchTourDays(client, overviewRange(today)),
     fetchActiveBookings(client),
     fetchDebtReservations(client),
@@ -139,14 +136,12 @@ export default async function BlackCanyonHomePage() {
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-6">
-        <div>
-          <h1 className="text-2xl font-bold text-ink">{greetingNow()}.</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            כל הטיולים וההזמנות שלך, בתמונה אחת.
-          </p>
-        </div>
+        <PageTitle
+          title={<>{greetingNow()}.</>}
+          subtitle="כל הטיולים וההזמנות שלך, בתמונה אחת."
+        />
         <Button asChild>
-          <Link href={newBookingPath() as Route}>הזמנה חדשה +</Link>
+          <Link href={newBookingPath()}>הזמנה חדשה +</Link>
         </Button>
       </header>
 
@@ -154,7 +149,7 @@ export default async function BlackCanyonHomePage() {
         <StatCard
           label="טיולים קרובים החודש"
           value={overview.upcoming.length}
-          href={"/admin/black-canyon/calendar" as Route}
+          href={calendarPath()}
         />
         <StatCard label="אושרו ברשות" value={overview.approvedTotal} />
         <StatCard label="שמורים ללקוחות" value={overview.committedTotal} />
@@ -162,12 +157,12 @@ export default async function BlackCanyonHomePage() {
           label="דורש בדיקה"
           value={overview.attentionItems.length}
           tone={overview.attentionItems.length > 0 ? "red" : "default"}
-          href={"#attention" as Route}
+          href="#attention"
         />
         <StatCard
           label="חוב לקוחות"
           value={ils(customer.totalOpen)}
-          href={bookingsPath() as Route}
+          href={bookingsPath()}
           hint={
             <>
               {customer.openCount} הזמנות לא שולמו במלואן
@@ -180,7 +175,7 @@ export default async function BlackCanyonHomePage() {
         <StatCard
           label="חוב פתוח לרשות"
           value={ils(authority.totalOpen)}
-          href={debtsPath() as Route}
+          href={debtsPath()}
           tone={authority.totalOpen > 0 ? "amber" : "default"}
           hint={
             authority.amountMissingCount > 0
