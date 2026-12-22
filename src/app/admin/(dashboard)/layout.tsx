@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
+import { isSignedInAdmin } from "@/lib/admin/black-canyon/admin-guard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AdminSidebar } from "./admin-sidebar";
 
@@ -16,27 +17,16 @@ export default async function DashboardLayout({
 }) {
   const supabase = await createSupabaseServerClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/admin/login");
-  }
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (profile?.role !== "admin") {
-    redirect("/admin/login");
-  }
+  // In parallel, so the check costs one round trip. is_admin() reads the live role in the database.
+  const [{ data: auth }, isAdmin] = await Promise.all([
+    supabase.auth.getClaims(),
+    isSignedInAdmin(supabase),
+  ]);
+  if (!auth?.claims || !isAdmin) redirect("/admin/login");
 
   return (
-    <div className="flex min-h-screen bg-muted/40">
-      <AdminSidebar email={user.email ?? ""} />
+    <div className="flex min-h-screen flex-col bg-muted/40 md:flex-row">
+      <AdminSidebar email={auth.claims.email ?? ""} />
       <div className="min-w-0 flex-1">
         <main className="mx-auto max-w-6xl px-4 py-8 md:px-8">{children}</main>
       </div>

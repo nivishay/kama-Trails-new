@@ -14,7 +14,8 @@
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
     "db:stop": "supabase stop",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "seed:black-canyon-demo": "PGOPTIONS=\"-c bc.demo_seed_confirmed=local-only -c bc.demo_seed_reset=yes\" psql \"postgresql://postgres:postgres@127.0.0.1:54322/postgres\" -v ON_ERROR_STOP=1 -f supabase/seed-black-canyon-demo.sql"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.3.3",
