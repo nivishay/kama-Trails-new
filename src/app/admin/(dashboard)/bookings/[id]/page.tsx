@@ -6,7 +6,9 @@ import {
   getDepartureHeader,
   type BookingPayment,
 } from "@/lib/admin/bookings";
+import { isCancellable } from "@/lib/admin/departure-rules";
 import { formatHebrewWeekday, formatTrailDate } from "@/lib/format/date";
+import { ISRAEL_TIME_ZONE } from "@/lib/format/timezone";
 import { formatPrice } from "@/lib/format/price";
 import { BookingStatusBadge } from "../booking-status-badge";
 import { LateAddForm } from "../late-add-form";
@@ -14,7 +16,7 @@ import { CancelBookingDialog } from "../cancel-booking-dialog";
 import { CancelDepartureButton } from "../cancel-departure-button";
 import { PayLinkCopy } from "../pay-link-copy";
 
-/** Paid state + receipt link + the "paid but not confirmed" anomaly flag (#43). */
+/** Paid state + receipt link + what needs attention: paid without a seat (#43), charged twice. */
 function PaymentCell({ payment }: { payment: BookingPayment }) {
   if (!payment.paid) {
     return <span className="text-muted-foreground">—</span>;
@@ -25,6 +27,16 @@ function PaymentCell({ payment }: { payment: BookingPayment }) {
         <span className="font-medium text-destructive">שולם ללא אישור</span>
       ) : (
         <span className="font-medium text-primary">שולם</span>
+      )}
+      {payment.chargedTwice && (
+        <span className="text-xs font-medium text-destructive">
+          חויב יותר מפעם אחת
+        </span>
+      )}
+      {payment.amountRefunded > 0 && (
+        <span className="text-xs text-muted-foreground">
+          הוחזר {formatPrice(payment.amountRefunded)}
+        </span>
       )}
       {payment.receiptUrl && (
         <a
@@ -43,6 +55,7 @@ function PaymentCell({ payment }: { payment: BookingPayment }) {
 const DATETIME_FORMAT = new Intl.DateTimeFormat("he-IL", {
   dateStyle: "short",
   timeStyle: "short",
+  timeZone: ISRAEL_TIME_ZONE,
 });
 
 const CELL = "px-4 py-3 text-sm text-ink align-top";
@@ -63,9 +76,7 @@ export default async function DepartureBookingsPage({
     notFound();
   }
 
-  const activeBookings = bookings.filter(
-    (booking) => booking.status !== "cancelled" && booking.status !== "expired",
-  ).length;
+  const activeBookings = bookings.filter(isCancellable).length;
 
   return (
     <div>
@@ -175,19 +186,16 @@ export default async function DepartureBookingsPage({
                       {booking.status === "held" && booking.payLink && (
                         <PayLinkCopy payLink={booking.payLink} />
                       )}
-                      {booking.status !== "cancelled" &&
-                        booking.status !== "expired" && (
-                          <CancelBookingDialog
-                            bookingId={booking.id}
-                            departureId={id}
-                            registrantName={booking.registrant_name}
-                            participants={booking.participants_count}
-                            amountPaid={
-                              booking.payment.paid ? booking.total_amount : 0
-                            }
-                            departureDate={header.date}
-                          />
-                        )}
+                      {isCancellable(booking) && (
+                        <CancelBookingDialog
+                          bookingId={booking.id}
+                          departureId={id}
+                          registrantName={booking.registrant_name}
+                          participants={booking.participants_count}
+                          amountPaid={booking.payment.netPaid}
+                          departureDate={header.date}
+                        />
+                      )}
                     </div>
                   </td>
                 </tr>

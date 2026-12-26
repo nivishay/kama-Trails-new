@@ -19,7 +19,7 @@ import { approvedSeats } from "@/lib/admin/black-canyon/capacity";
 import { paidToAuthority } from "@/lib/admin/black-canyon/debts";
 import { referenceLabel } from "@/lib/admin/black-canyon/day-view";
 import { hebrewLongDate } from "@/lib/admin/black-canyon/hebrew-dates";
-import { isUuidLike } from "@/lib/admin/black-canyon/ids";
+import { isUuidLike } from "@/lib/ids";
 import { ils } from "@/lib/admin/black-canyon/money";
 import { fetchReservation } from "@/lib/admin/black-canyon/queries";
 import {

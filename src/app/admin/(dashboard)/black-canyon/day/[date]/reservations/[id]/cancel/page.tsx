@@ -7,7 +7,7 @@ import { ActionForm } from "@/components/admin/black-canyon/action-form";
 import { hebrewLongDate } from "@/lib/admin/black-canyon/hebrew-dates";
 import { referenceLabel } from "@/lib/admin/black-canyon/day-view";
 import { fetchReservation } from "@/lib/admin/black-canyon/queries";
-import { isUuidLike } from "@/lib/admin/black-canyon/ids";
+import { isUuidLike } from "@/lib/ids";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cancelByAuthorityAction } from "../../../../../actions";
 import { dayPath } from "../../../../../paths";

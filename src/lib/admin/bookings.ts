@@ -1,5 +1,7 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { DepartureStatus } from "@/lib/catalog/types";
+import { isUuidLike } from "@/lib/ids";
+import { fetchAllPages } from "@/lib/supabase/fetch-all-pages";
 import { payLinkForBooking } from "./pay-link";
 
 export type BookingStatus = "held" | "confirmed" | "cancelled" | "expired";
@@ -9,8 +11,13 @@ export interface BookingPayment {
   paid: boolean;
   receiptNumber: number | null;
   receiptUrl: string | null;
-  /** Paid, but the booking is not confirmed (expired/cancelled) — the #43 anomaly. */
+  /** Paid, but the seat was never confirmed (the money came after the hold expired) — #43. */
   anomaly: boolean;
+  /** The customer was charged more than once, e.g. by paying in two open tabs. */
+  chargedTwice: boolean;
+  amountRefunded: number;
+  /** What the customer has paid minus what was returned. */
+  netPaid: number;
 }
 
 /** One booking on a departure, with the contact PII the admin needs. */
@@ -40,7 +47,7 @@ export interface DepartureBookingCounts {
 const BOOKING_COLUMNS =
   "id, registrant_name, phone, email, participants_count, status, " +
   "total_amount, deposit_amount, cancellation_reason, created_at, access_token, " +
-  "payments(document_number, document_url)";
+  "payments(kind, amount, document_number, document_url)";
 
 interface BookingRow {
   id: string;
@@ -54,29 +61,55 @@ interface BookingRow {
   cancellation_reason: string | null;
   created_at: string;
   access_token: string;
-  /** The succeeded charges only (see the query's filters). */
+  /** The succeeded ledger rows only (see the query's filter), oldest first. */
   payments: PaymentRow[];
 }
 
 interface PaymentRow {
+  kind: "deposit" | "balance" | "refund";
+  amount: number;
   document_number: number | null;
   document_url: string | null;
+}
+
+function totalAmount(rows: PaymentRow[]): number {
+  return rows.reduce((sum, row) => sum + Number(row.amount), 0);
+}
+
+/** Paid state + receipt from the ledger. Only a charge carries the receipt, never a refund (#22). */
+function summarizePayments(
+  payments: PaymentRow[],
+  status: BookingStatus,
+): BookingPayment {
+  const charges = payments.filter((payment) => payment.kind !== "refund");
+  const refunds = payments.filter((payment) => payment.kind === "refund");
+  const latestCharge = charges.at(-1);
+  const paid = latestCharge != null;
+  const amountRefunded = totalAmount(refunds);
+  return {
+    paid,
+    receiptNumber: latestCharge?.document_number ?? null,
+    receiptUrl: latestCharge?.document_url ?? null,
+    anomaly: paid && (status === "held" || status === "expired"),
+    chargedTwice: charges.length > 1,
+    amountRefunded,
+    netPaid: totalAmount(charges) - amountRefunded,
+  };
 }
 
 /** All bookings for one departure, oldest first, with payment/receipt state. Admin-only (RLS). */
 export async function getBookingsForDeparture(
   departureId: string,
 ): Promise<AdminBooking[]> {
+  if (!isUuidLike(departureId)) return [];
   const supabase = await createSupabaseServerClient();
-  // The embedded ledger rows give the paid state + receipt ref. Only charge rows carry the receipt:
-  // refund rows (kind='refund') must never be mistaken for the payment that issued the חשבונית (#22).
   const { data, error } = await supabase
     .from("bookings")
     .select(BOOKING_COLUMNS)
     .eq("departure_id", departureId)
     .eq("payments.status", "succeeded")
-    .in("payments.kind", ["deposit", "balance"])
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true })
+    .order("created_at", { referencedTable: "payments", ascending: true });
 
   if (error) {
     throw new Error(`Failed to load bookings: ${error.message}`);
@@ -86,42 +119,35 @@ export async function getBookingsForDeparture(
   return bookings.map((booking) => {
     // Keep the raw access_token internal — expose only the built pay-link (held bookings only).
     const { access_token, payments, ...rest } = booking;
-    const payment = payments.at(-1);
-    const paid = payment != null;
     return {
       ...rest,
       payLink: payLinkForBooking(booking.status, access_token),
-      payment: {
-        paid,
-        receiptNumber: payment?.document_number ?? null,
-        receiptUrl: payment?.document_url ?? null,
-        anomaly: paid && booking.status !== "confirmed",
-      },
+      payment: summarizePayments(payments, booking.status),
     };
   });
 }
 
 /**
- * Booking rollups keyed by departure_id, for the bookings index. One read of all
- * bookings (admin RLS) aggregated in memory — booking volumes here are small.
+ * Booking rollups keyed by departure_id, for the bookings index. Reads every booking (admin RLS)
+ * and aggregates in memory.
  */
 export async function getDepartureBookingCounts(): Promise<
   Map<string, DepartureBookingCounts>
 > {
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("bookings")
-    .select("departure_id, participants_count, status");
-
-  if (error) {
-    throw new Error(`Failed to load booking counts: ${error.message}`);
-  }
-
-  const rows = (data ?? []) as unknown as {
+  const rows = await fetchAllPages<{
     departure_id: string;
     participants_count: number;
     status: BookingStatus;
-  }[];
+  }>(
+    (from, to) =>
+      supabase
+        .from("bookings")
+        .select("departure_id, participants_count, status")
+        .order("id")
+        .range(from, to),
+    "Failed to load booking counts",
+  );
 
   const counts = new Map<string, DepartureBookingCounts>();
   for (const row of rows) {
@@ -153,6 +179,7 @@ export interface DepartureHeader {
 export async function getDepartureHeader(
   id: string,
 ): Promise<DepartureHeader | null> {
+  if (!isUuidLike(id)) return null;
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("departures")

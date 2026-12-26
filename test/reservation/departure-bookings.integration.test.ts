@@ -50,6 +50,23 @@ describe('getBookingsForDeparture', () => {
     });
   });
 
+  it('shows a double charge and what was refunded', async () => {
+    const { departure } = await createDeparture();
+    const booking = await bookOne(departure.id);
+    await addPayment(booking, { kind: 'deposit', status: 'succeeded' });
+    await addPayment(booking, { kind: 'deposit', status: 'succeeded', document_number: 2 });
+    await addPayment(booking, { kind: 'refund', status: 'succeeded' });
+
+    const [{ payment }] = await getBookingsForDeparture(departure.id);
+
+    expect(payment).toMatchObject({
+      chargedTwice: true,
+      receiptNumber: 2,
+      amountRefunded: 100,
+      netPaid: 100,
+    });
+  });
+
   it('never exposes the raw access token or ledger rows', async () => {
     const { departure } = await createDeparture();
     await bookOne(departure.id);

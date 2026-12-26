@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { fetchPage, type Page } from "./paging";
 
 // Reads for the leads inbox (פניות) — contact-form submissions (DECISIONS #10). Admin-only (RLS).
 
@@ -16,16 +17,18 @@ export interface Lead {
 
 const LEAD_COLUMNS = "id, name, email, phone, message, status, created_at";
 
-/** All leads, newest first. */
-export async function getLeads(): Promise<Lead[]> {
+/** One page of the leads, newest first. */
+export async function getLeads(page: number): Promise<Page<Lead>> {
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("leads")
-    .select(LEAD_COLUMNS)
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    throw new Error(`Failed to load leads: ${error.message}`);
-  }
-  return (data ?? []) as unknown as Lead[];
+  return fetchPage<Lead>(
+    (from, to) =>
+      supabase
+        .from("leads")
+        .select(LEAD_COLUMNS, { count: "exact" })
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    page,
+    "Failed to load leads",
+  );
 }

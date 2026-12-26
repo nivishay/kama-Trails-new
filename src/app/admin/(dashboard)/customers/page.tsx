@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ChevronLeft, Search, AlertTriangle } from "lucide-react";
 import { listCustomers } from "@/lib/admin/customers";
+import { parsePageParam } from "@/lib/admin/paging";
+import { Pager } from "../pager";
 
 const CELL = "px-4 py-3 text-sm text-ink";
 const HEAD = "px-4 py-2 text-right text-xs font-semibold text-muted-foreground";
@@ -8,12 +10,19 @@ const HEAD = "px-4 py-2 text-right text-xs font-semibold text-muted-foreground";
 export default async function CustomersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; page?: string }>;
 }) {
-  const { q } = await searchParams;
+  const { q, page: pageParam } = await searchParams;
   const search = (q ?? "").trim();
-  const customers = await listCustomers(search || undefined);
-  const flaggedCount = customers.filter((c) => c.needs_review).length;
+  const {
+    rows: customers,
+    total,
+    page,
+    flaggedTotal,
+  } = await listCustomers({
+    search: search || undefined,
+    page: parsePageParam(pageParam),
+  });
 
   return (
     <div>
@@ -41,10 +50,10 @@ export default async function CustomersPage({
         </button>
       </form>
 
-      {flaggedCount > 0 && (
+      {flaggedTotal > 0 && (
         <p className="mt-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
           <AlertTriangle className="size-4 shrink-0" />
-          {flaggedCount} לקוחות מסומנים לבדיקה (התאמת אימייל חריגה).
+          {flaggedTotal} לקוחות מסומנים לבדיקה (התאמת אימייל חריגה).
         </p>
       )}
 
@@ -110,6 +119,12 @@ export default async function CustomersPage({
           </table>
         </div>
       )}
+      <Pager
+        path="/admin/customers"
+        page={page}
+        total={total}
+        query={search ? { q: search } : {}}
+      />
     </div>
   );
 }

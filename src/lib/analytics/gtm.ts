@@ -41,7 +41,7 @@ export function pushConversionEvent(name: ConversionEventName): void {
 }
 
 export interface BookingConfirmedEvent {
-  /** Stable id (the booking access token) so GTM/Ads de-duplicates the conversion. */
+  /** Stable id (the booking id) so GTM/Ads de-duplicates the conversion. */
   transactionId: string;
   value: number;
   trailName?: string;

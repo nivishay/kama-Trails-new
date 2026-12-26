@@ -4,7 +4,7 @@
 // cancel (2a) and the whole-departure cancel (2b). Money movement (Cardcom refund, ledger row)
 // lives elsewhere — this only decides *how much*.
 
-import { israelCalendarDate } from "@/lib/format/timezone";
+import { israelCalendarDate, israelTodayIso } from "@/lib/format/timezone";
 
 /** Who initiated the cancel — determines whether the fee tiers apply at all (#58). */
 export type CancellationReason = "customer_request" | "departure_cancelled";
@@ -60,12 +60,12 @@ function toUtcMidnight(iso: string): number {
 }
 
 /**
- * Whole calendar days from `now`'s local date to the departure date. Uses the local calendar day
- * as "today" (matching isPastDate), so a departure later today is 0 days out, tomorrow is 1, etc.
+ * Whole calendar days from today in Israel to the departure date (matching isPastDate), so a
+ * departure later today is 0 days out, tomorrow is 1, etc.
  */
 export function daysUntilDeparture(departureDate: string, now: Date = new Date()): number {
-  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((toUtcMidnight(departureDate) - todayUtc) / MS_PER_DAY);
+  const today = toUtcMidnight(israelTodayIso(now));
+  return Math.round((toUtcMidnight(departureDate) - today) / MS_PER_DAY);
 }
 
 /**

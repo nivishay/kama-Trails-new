@@ -1,4 +1,6 @@
 import { createSupabasePublicClient } from "@/lib/supabase/public";
+import { fetchAllPages } from "@/lib/supabase/fetch-all-pages";
+import { isUuidLike } from "@/lib/ids";
 import type {
   DepartureAvailability,
   DepartureStatus,
@@ -70,6 +72,7 @@ export interface CheckoutDeparture {
 export async function getDepartureForCheckout(
   departureId: string,
 ): Promise<CheckoutDeparture | null> {
+  if (!isUuidLike(departureId)) return null;
   const supabase = createSupabasePublicClient();
   const [{ data, error }, { data: freeSpots, error: freeError }] =
     await Promise.all([
@@ -126,13 +129,13 @@ export async function getDeparturesForTrail(
   trailId?: string,
 ): Promise<DepartureAvailability[]> {
   const supabase = createSupabasePublicClient();
-  const { data, error } = await supabase.rpc("list_availability", {
-    p_trail_id: trailId ?? null,
-  });
-
-  if (error) {
-    const scope = trailId ? `trail ${trailId}` : "all trails";
-    throw new Error(`Failed to load departures for ${scope}: ${error.message}`);
-  }
-  return (data ?? []) as unknown as DepartureAvailability[];
+  return fetchAllPages<DepartureAvailability>(
+    (from, to) =>
+      supabase
+        .rpc("list_availability", { p_trail_id: trailId ?? null })
+        .order("date")
+        .order("id")
+        .range(from, to),
+    `Failed to load departures for ${trailId ? `trail ${trailId}` : "all trails"}`,
+  );
 }

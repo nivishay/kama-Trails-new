@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isUuidLike } from "@/lib/ids";
 import type { Difficulty, Region, Trail } from "@/lib/catalog/types";
 
 /** A trail row as the admin list table shows it (lightweight, no long copy). */
@@ -35,6 +36,7 @@ export async function getAdminTrails(): Promise<AdminTrailListItem[]> {
 
 /** One trail by id for the edit form, or null if it does not exist. */
 export async function getTrailById(id: string): Promise<Trail | null> {
+  if (!isUuidLike(id)) return null;
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("trails")

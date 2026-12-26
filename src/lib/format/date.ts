@@ -1,3 +1,5 @@
+import { israelTodayIso } from "./timezone";
+
 /**
  * Date presenters for the catalog. Input dates are ISO calendar dates
  * ("YYYY-MM-DD") with no time/zone, so we parse the parts explicitly and format
@@ -34,15 +36,7 @@ export function formatHebrewWeekday(iso: string): string {
   return HEBREW_WEEKDAY.format(parseIsoDate(iso));
 }
 
-/** Local calendar date of `now` as "YYYY-MM-DD". */
-function todayIso(now: Date): string {
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-/** True when the departure's calendar date is before today (date-only compare). */
+/** True when the departure's calendar date is before today in Israel (date-only compare). */
 export function isPastDate(iso: string, now: Date = new Date()): boolean {
-  return iso.slice(0, 10) < todayIso(now);
+  return iso.slice(0, 10) < israelTodayIso(now);
 }

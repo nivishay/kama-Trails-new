@@ -10,6 +10,9 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 /** Result surfaced back to the contact form via useActionState. */
 export type ContactFormState = { ok?: boolean; error?: string };
 
+// The database refuses longer texts; say so here in words the customer understands.
+const MAX_MESSAGE_LENGTH = 5000;
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface ContactInput {
@@ -34,6 +37,7 @@ function parseContactForm(formData: FormData): ContactInput {
   if (!name) throw new Error("יש להזין שם מלא");
   if (!phone) throw new Error("יש להזין מספר טלפון");
   if (!EMAIL_RE.test(email)) throw new Error("כתובת אימייל לא תקינה");
+  if (message.length > MAX_MESSAGE_LENGTH) throw new Error("ההודעה ארוכה מדי");
   if (!consent) throw new Error("יש לאשר יצירת קשר בוואטסאפ כדי לשלוח");
 
   return { name, phone, email, message, turnstileToken };

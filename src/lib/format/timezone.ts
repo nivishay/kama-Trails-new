@@ -56,6 +56,11 @@ export function israelCalendarDate(iso: string): string {
   return utcIsoToIsraelWallTime(iso).slice(0, 10);
 }
 
+/** Today's calendar date in Israel, never the server's local date (production runs in UTC). */
+export function israelTodayIso(now: Date = new Date()): string {
+  return israelCalendarDate(now.toISOString());
+}
+
 /** The Asia/Jerusalem UTC offset (ms) in effect at a given instant. */
 function israelOffsetMs(instant: Date): number {
   const inTz = new Date(instant.toLocaleString("en-US", { timeZone: ISRAEL_TIME_ZONE }));

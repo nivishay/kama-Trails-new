@@ -99,6 +99,17 @@ async function attachSession(
   if (error) throw new Error(error.message);
 }
 
+/** Free the seats again when the payment page couldn't be opened, so a retry isn't blocked by them. */
+async function releaseHold(booking: HeldBooking): Promise<void> {
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("cancel_registration", {
+    p_id: booking.id,
+    p_access_token: booking.access_token,
+  });
+  // The hold still lapses by itself, so this must not hide the original failure.
+  if (error) console.error("startCheckout: releasing the hold failed", error);
+}
+
 export async function startCheckout(
   _prev: CheckoutFormState,
   formData: FormData,
@@ -111,8 +122,9 @@ export async function startCheckout(
   }
 
   let redirectUrl: string;
+  let booking: HeldBooking | null = null;
   try {
-    const booking = await createHeldBooking(input);
+    booking = await createHeldBooking(input);
 
     const base = getSiteUrl();
     const provider = getPaymentProvider();
@@ -130,6 +142,7 @@ export async function startCheckout(
     await attachSession(booking.id, booking.access_token, session.sessionId);
     redirectUrl = session.redirectUrl;
   } catch (error) {
+    if (booking) await releaseHold(booking);
     // book_trip capacity/closed errors carry a friendly Hebrew message; surface it.
     return { error: toCheckoutMessage((error as Error).message) };
   }
@@ -143,6 +156,9 @@ function toCheckoutMessage(message: string): string {
   if (/seats remaining/.test(message))
     return "אין מספיק מקומות פנויים בתאריך שנבחר";
   if (/not open/.test(message)) return "התאריך שנבחר אינו פתוח להרשמה";
+  if (/registration is closed/.test(message))
+    return "ההרשמה לתאריך הזה כבר נסגרה";
+  if (/too long/.test(message)) return "אחד הפרטים שהוזנו ארוך מדי";
   if (/consent/.test(message)) return "יש לאשר את שני התנאים כדי להמשיך";
   return "אירעה תקלה בהפעלת התשלום. נסו שוב או צרו קשר.";
 }

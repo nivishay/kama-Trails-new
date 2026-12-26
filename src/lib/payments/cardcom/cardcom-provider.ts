@@ -211,10 +211,13 @@ export class CardcomProvider implements PaymentProvider {
       );
     }
     const data = (await response.json()) as T;
-    // Log Cardcom's raw response so checkout/charge failures are diagnosable from server logs.
-    // Server-side only; the receipt/transaction blocks can carry customer PII — see the
-    // pre-launch checklist to gate this to non-production before launch.
-    console.info(`[cardcom] ${path} response`, data);
+    // Enough to diagnose a failure from the server logs. Never the whole response: it carries the
+    // customer's details and card data.
+    const { ResponseCode, Description } = data as {
+      ResponseCode?: number;
+      Description?: string | null;
+    };
+    console.info(`[cardcom] ${path} response`, { ResponseCode, Description });
     return data;
   }
 }

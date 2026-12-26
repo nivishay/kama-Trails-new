@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { fetchCustomerList } from '@/lib/admin/customer-list';
+import { ADMIN_PAGE_SIZE } from '@/lib/admin/paging';
 import { anon, admin, adminSession, createDeparture, signedUpUser } from './helpers';
 
 // Integration coverage for the first-class deduplicated Customer entity (#25, DECISIONS #55).
@@ -138,16 +139,18 @@ describe('Admin customer list', () => {
     await submitLead(contact);
     await submitLead(contact);
 
-    const customers = await fetchCustomerList(await adminSession(), contact.email);
+    const { rows, total } = await fetchCustomerList(await adminSession(), {
+      search: contact.email,
+    });
 
-    expect(customers).toHaveLength(1);
-    expect(customers[0]).toMatchObject({ bookings_count: 1, leads_count: 2 });
+    expect(total).toBe(1);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ bookings_count: 1, leads_count: 2 });
   });
 
   // Regression: the history was looked up by sending every customer id in one URL, which the
   // gateway rejects (414) at about 200 customers, so the page crashed once the list grew.
-  // Past 1,000 the response cap would silently drop customers instead.
-  it('returns every customer when there are more than one response can hold', async () => {
+  it('reaches every customer page by page, past the size of one response', async () => {
     const total = 1050;
     const batchName = `bulk-${randomUUID()}`;
     const { error } = await admin
@@ -156,11 +159,38 @@ describe('Admin customer list', () => {
     expect(error).toBeNull();
 
     try {
-      const customers = await fetchCustomerList(await adminSession(), batchName);
-      const everyone = await fetchCustomerList(await adminSession());
+      const client = await adminSession();
+      const pageCount = Math.ceil(total / ADMIN_PAGE_SIZE);
+      const pages = await Promise.all(
+        Array.from({ length: pageCount }, (_, index) =>
+          fetchCustomerList(client, { search: batchName, page: index + 1 }),
+        ),
+      );
 
-      expect(new Set(customers.map((customer) => customer.id)).size).toBe(total);
-      expect(everyone.length).toBeGreaterThanOrEqual(total);
+      expect(pages[0].total).toBe(total);
+      expect(new Set(pages.flatMap(({ rows }) => rows.map(({ id }) => id))).size).toBe(total);
+
+      const pastTheEnd = await fetchCustomerList(client, { search: batchName, page: 999 });
+      expect(pastTheEnd).toMatchObject({ page: 1, total });
+    } finally {
+      await admin.from('customers').delete().eq('full_name', batchName);
+    }
+  });
+
+  it('counts flagged customers across all pages of the search', async () => {
+    const batchName = `flagged-${randomUUID()}`;
+    await admin
+      .from('customers')
+      .insert(
+        Array.from({ length: ADMIN_PAGE_SIZE + 5 }, (_, index) => ({
+          full_name: batchName,
+          needs_review: index < ADMIN_PAGE_SIZE + 2,
+        })),
+      );
+    try {
+      const list = await fetchCustomerList(await adminSession(), { search: batchName });
+      expect(list.rows).toHaveLength(ADMIN_PAGE_SIZE);
+      expect(list.flaggedTotal).toBe(ADMIN_PAGE_SIZE + 2);
     } finally {
       await admin.from('customers').delete().eq('full_name', batchName);
     }
@@ -168,6 +198,6 @@ describe('Admin customer list', () => {
 
   it('shows nothing to a signed-in user who is not an admin', async () => {
     const { client } = await signedUpUser();
-    expect(await fetchCustomerList(client)).toEqual([]);
+    expect(await fetchCustomerList(client)).toMatchObject({ rows: [], total: 0, flaggedTotal: 0 });
   });
 });

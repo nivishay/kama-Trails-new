@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { fetchAllPages } from "../fetch-all-pages";
+import { fetchAllPages } from "@/lib/supabase/fetch-all-pages";
 import { describeAuditRow, type ChangeLogEntry } from "./change-log";
 import { unwrapQuery } from "./rpc";
 import { phoneSearchDigits } from "./phones";

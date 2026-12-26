@@ -1,7 +1,6 @@
-import {
-  israelCalendarDate,
-  utcIsoToIsraelWallTime,
-} from "@/lib/format/timezone";
+import { utcIsoToIsraelWallTime } from "@/lib/format/timezone";
+
+export { israelTodayIso } from "@/lib/format/timezone";
 
 // Calendar-date helpers over plain "YYYY-MM-DD" strings (the DB `date` type has no time or zone).
 // Arithmetic runs in UTC so it never shifts across a DST change or the server's local time zone.
@@ -27,11 +26,6 @@ export function toIsoDate(date: Date): string {
 
 export function addDays(iso: string, days: number): string {
   return toIsoDate(new Date(parseIsoDate(iso).getTime() + days * MS_PER_DAY));
-}
-
-/** Today's calendar date in Israel — never the server's local date. */
-export function israelTodayIso(now: Date = new Date()): string {
-  return israelCalendarDate(now.toISOString());
 }
 
 /** Hour of day (0–23) in Israel. */

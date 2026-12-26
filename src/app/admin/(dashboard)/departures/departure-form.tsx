@@ -25,6 +25,7 @@ export interface DepartureFormValues {
   status?: DepartureStatus;
   /** Israel-local wall time ("YYYY-MM-DDTHH:MM") for the deadline input; "" = use default. */
   registration_closes_at?: string;
+  is_private?: boolean;
 }
 
 const fieldClass =
@@ -66,9 +67,12 @@ export function DepartureForm({
   const [trailId, setTrailId] = useState(initial?.trail_id ?? "");
 
   // Price is owned by the trail (Stav's request): a public departure inherits it
-  // rather than setting its own. Show the selected trail's price read-only.
+  // rather than setting its own, while a private trip keeps the price agreed with
+  // the customer. Either way it is shown read-only.
   const selectedTrail = trails.find((trail) => trail.id === trailId);
-  const inheritedPrice = selectedTrail?.price ?? initial?.price ?? null;
+  const price = initial?.is_private
+    ? (initial.price ?? null)
+    : (selectedTrail?.price ?? initial?.price ?? null);
 
   return (
     <form action={formAction} className="max-w-lg space-y-4">
@@ -116,11 +120,12 @@ export function DepartureForm({
       <div className="rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-sm">
         <span className="font-medium text-ink">מחיר לאדם: </span>
         <span className="text-ink">
-          {inheritedPrice === null ? "—" : formatPrice(inheritedPrice)}
+          {price === null ? "—" : formatPrice(price)}
         </span>
         <span className="mt-1 block text-xs text-muted-foreground">
-          המחיר נקבע במסלול וחל על כל היציאות. לשינוי — ערכו את המחיר בעמוד
-          המסלול.
+          {initial?.is_private
+            ? "המחיר שנקבע לטיול הפרטי. הוא לא משתנה כשמחיר המסלול משתנה."
+            : "המחיר נקבע במסלול וחל על כל היציאות. לשינוי — ערכו את המחיר בעמוד המסלול."}
         </span>
       </div>
 

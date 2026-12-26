@@ -12,6 +12,7 @@ import { getDashboardData, type DashboardDeparture } from "@/lib/admin/dashboard
 import { formatHebrewWeekday, formatTrailDate } from "@/lib/format/date";
 import { formatPrice } from "@/lib/format/price";
 import { Button } from "@/components/ui/button";
+import { israelTodayIso } from "@/lib/format/timezone";
 import { MonthCalendar } from "./month-calendar";
 
 const UPCOMING_CARD_LIMIT = 6;
@@ -102,7 +103,9 @@ export default async function AdminDashboardPage({
 }: {
   searchParams: Promise<{ month?: string }>;
 }) {
-  const now = new Date();
+  // "Today" is Israel's date; the server's own clock is hours behind it.
+  const [year, monthNumber, day] = israelTodayIso().split("-").map(Number);
+  const now = new Date(year, monthNumber - 1, day);
   const { month } = await searchParams;
   const monthDate = parseMonth(month, now);
   const { stats, upcoming, attentionBelowMinimum, all } = await getDashboardData();

@@ -6,6 +6,7 @@ import {
   type CancellationReason,
 } from "./cancellation";
 import { getBookingsForDeparture } from "./bookings";
+import { isCancellable } from "./departure-rules";
 
 /**
  * Guard (don't cancel if we can't refund): a PARTIAL refund on an un-settled same-day charge can't
@@ -18,7 +19,9 @@ async function assertRefundableNow(
   bookingId: string,
   reason: CancellationReason,
 ): Promise<void> {
-  const { data: payRow } = await supabase
+  // Every failed read must stop the cancellation: skipping this guard would cancel the booking and
+  // only then find out the refund can't go through.
+  const { data: payRow, error: payError } = await supabase
     .from("payments")
     .select("amount, created_at")
     .eq("booking_id", bookingId)
@@ -27,22 +30,25 @@ async function assertRefundableNow(
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+  if (payError) throw new Error(`בדיקת התשלום נכשלה: ${payError.message}`);
   const pay = payRow as { amount: number; created_at: string } | null;
   if (!pay) return; // nothing paid → nothing to refund
 
-  const { data: bkRow } = await supabase
+  const { data: bkRow, error: bkError } = await supabase
     .from("bookings")
     .select("participants_count, departure_id")
     .eq("id", bookingId)
     .maybeSingle();
+  if (bkError) throw new Error(`טעינת ההזמנה נכשלה: ${bkError.message}`);
   const bk = bkRow as { participants_count: number; departure_id: string } | null;
   if (!bk) return;
 
-  const { data: depRow } = await supabase
+  const { data: depRow, error: depError } = await supabase
     .from("departures")
     .select("date")
     .eq("id", bk.departure_id)
     .maybeSingle();
+  if (depError) throw new Error(`טעינת היציאה נכשלה: ${depError.message}`);
   const dep = depRow as { date: string } | null;
   if (!dep?.date) return;
 
@@ -153,17 +159,28 @@ export interface CancelDepartureResult {
 }
 
 /**
- * Cancel a whole departure: full refund to every active booking (#58), then mark the departure
- * cancelled. Sequential so one refund failure surfaces before the departure flips — the remaining
- * bookings stay active and the admin can retry (already-cancelled bookings are skipped).
+ * Cancel a whole departure: stop sales, give every booking a full refund (#58), then mark the
+ * departure cancelled. Sequential so one refund failure surfaces before the departure flips — the
+ * remaining bookings stay active and the admin can retry (already-cancelled bookings are skipped).
  */
 export async function cancelDepartureWithRefunds(
   departureId: string,
 ): Promise<CancelDepartureResult> {
+  const supabase = await createSupabaseServerClient();
+
+  // Close it first, or someone could register while the refunds run and stay booked on a
+  // cancelled trip.
+  const { error: closeError } = await supabase
+    .from("departures")
+    .update({ status: "closed" })
+    .eq("id", departureId)
+    .eq("status", "open");
+  if (closeError) {
+    throw new Error(`סגירת ההרשמה נכשלה: ${closeError.message}`);
+  }
+
   const bookings = await getBookingsForDeparture(departureId);
-  const active = bookings.filter(
-    (booking) => booking.status !== "cancelled" && booking.status !== "expired",
-  );
+  const active = bookings.filter(isCancellable);
 
   let totalRefunded = 0;
   for (const booking of active) {
@@ -171,7 +188,6 @@ export async function cancelDepartureWithRefunds(
     totalRefunded += result.refundAmount;
   }
 
-  const supabase = await createSupabaseServerClient();
   const { error } = await supabase
     .from("departures")
     .update({ status: "cancelled" })

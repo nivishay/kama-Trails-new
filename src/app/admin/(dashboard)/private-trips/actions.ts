@@ -1,5 +1,6 @@
 "use server";
 
+import { israelTodayIso } from "@/lib/format/timezone";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   createAdminBooking,
@@ -42,6 +43,7 @@ function parsePrivateTripForm(formData: FormData): PrivateTripInput {
 
   if (!trailId) throw new Error("יש לבחור מסלול");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("תאריך לא תקין");
+  if (date < israelTodayIso()) throw new Error("התאריך כבר עבר");
   if (!Number.isFinite(pricePerPerson) || pricePerPerson <= 0) {
     throw new Error("מחיר לאדם חייב להיות גדול מאפס");
   }
@@ -98,12 +100,20 @@ export async function createPrivateTrip(
       return { error: `יצירת היציאה הפרטית נכשלה: ${departureError.message}` };
     }
 
-    const { payLink } = await createAdminBooking(
-      (departure as { id: string }).id,
-      { name: input.name, phone: input.phone, email: input.email },
-      input.participants,
-    );
-    return { payLink, customerName: input.name };
+    const departureId = (departure as { id: string }).id;
+    try {
+      const { payLink } = await createAdminBooking(
+        departureId,
+        { name: input.name, phone: input.phone, email: input.email },
+        input.participants,
+      );
+      return { payLink, customerName: input.name };
+    } catch (error) {
+      // Without its booking the trip is an empty leftover, and it would block a second attempt at
+      // the same date and time.
+      await supabase.from("departures").delete().eq("id", departureId);
+      throw error;
+    }
   } catch (error) {
     return { error: toAdminBookingMessage((error as Error).message) };
   }

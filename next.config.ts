@@ -61,6 +61,20 @@ const nextConfig: NextConfig = {
   turbopack: { root: __dirname },
   // Don't let `next dev` append its agent-rules block to our CLAUDE.md.
   agentRules: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          // No other site may frame ours and trick an admin or a customer into clicking (clickjacking).
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          // Booking links carry an access token in the URL: other sites only ever see our domain.
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
   async redirects() {
     return [
       // The "טיולי סנפלינג" page duplicated the trails catalogue, so it was

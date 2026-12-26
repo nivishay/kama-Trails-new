@@ -10,6 +10,7 @@ import { trackBookingConfirmed } from "@/lib/analytics/gtm";
 import { hasAnalyticsConsent } from "@/lib/analytics/consent";
 
 interface BookingView {
+  id: string;
   status: string;
   trail_name: string;
   trip_date: string;
@@ -62,19 +63,20 @@ export function BookingStatusPoller({ token }: { token: string }) {
   }, [token]);
 
   // Fire the Google Ads conversion exactly once, when the booking confirms and
-  // only if the visitor accepted marketing cookies. The access token is the
-  // transaction id so GTM/Ads de-duplicates a page refresh.
+  // only if the visitor accepted marketing cookies. The booking id is the
+  // transaction id so GTM/Ads de-duplicates a page refresh. Never the access token:
+  // it opens the booking, so it must not reach an outside service.
   useEffect(() => {
     if (conversionSent.current || booking?.status !== "confirmed") return;
     if (!hasAnalyticsConsent()) return;
     trackBookingConfirmed({
-      transactionId: token,
+      transactionId: booking.id,
       value: booking.total_amount,
       trailName: booking.trail_name,
       participants: booking.participants_count,
     });
     conversionSent.current = true;
-  }, [booking, token]);
+  }, [booking]);
 
   if (booking?.status === "confirmed") {
     return (
