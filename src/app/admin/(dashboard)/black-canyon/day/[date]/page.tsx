@@ -61,6 +61,7 @@ import {
   RESERVATION_STATUS_PILL,
   SEAT_STATUS,
   SEAT_STATUS_LABEL,
+  isCancelledReservation,
   type AuthorityReservationRow,
   type BookingRow,
   type ReservationStatus,
@@ -71,12 +72,12 @@ import { readFlash } from "../../flash-redirect";
 // One tour day: INPA reservations, customer bookings, recent changes, and the actions on them
 // (attendance, edit/cancel a booking, add/confirm/cancel a reservation).
 
-/** Confirm / cancel only make sense for an upcoming reservation the authority has not cancelled. */
+/** Confirm / cancel only make sense for an upcoming reservation that was not cancelled. */
 function canActOnReservation(
   status: ReservationStatus,
   isPast: boolean,
 ): boolean {
-  return !isPast && status !== RESERVATION_STATUS.CANCELLED_BY_AUTHORITY;
+  return !isPast && !isCancelledReservation(status);
 }
 
 type BookingViewProps = {

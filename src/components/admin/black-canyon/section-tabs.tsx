@@ -17,6 +17,7 @@ const TABS: Tab[] = [
   { href: SECTION, label: "מבט כללי", exact: true },
   { href: `${SECTION}/calendar`, label: "לוח שנה" },
   { href: `${SECTION}/bookings`, label: "הזמנות" },
+  { href: `${SECTION}/inpa-emails`, label: "מיילים מהרשות" },
   { href: `${SECTION}/debts`, label: "חובות" },
   { href: `${SECTION}/settings`, label: "הגדרות" },
 ];

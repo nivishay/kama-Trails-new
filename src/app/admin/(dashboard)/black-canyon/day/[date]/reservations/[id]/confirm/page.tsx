@@ -20,6 +20,8 @@ const CONFIRM_REFUSALS: Partial<Record<string, string>> = {
     "התיאום כבר אושר. לשינוי מספר המקומות רשמו שינוי מול הרשות בעמוד פרטי התיאום.",
   [RESERVATION_STATUS.CANCELLED_BY_AUTHORITY]:
     "התיאום בוטל על ידי הרשות ולא ניתן לאשר אותו.",
+  [RESERVATION_STATUS.CANCELLED_BY_US]:
+    "התיאום בוטל לבקשתכם. לבקשה חדשה הוסיפו תיאום חדש.",
 };
 
 export default async function ConfirmReservationPage({

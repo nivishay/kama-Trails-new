@@ -193,6 +193,14 @@ never count.
 Approved Seats − Committed Seats. Negative means a **shortfall at the INPA**. Unrelated to the
 deferred payment **Balance** above.
 
+**INPA Email** (מייל מהרשות, `bc_inpa_emails`):
+The facts read from one automatic INPA email, never its text. It only proposes an update to an
+Authority Reservation; an admin applies or dismisses it.
+
+**Cancelled by us** (`cancelled_by_us`):
+A request we withdrew before the INPA approved it. Withdrawing an approved one is an approved
+`cancel` Authority Change instead. Neither is a cancellation by the authority.
+
 **Authority Payment**:
 Money paid to (or refunded by) the INPA for one Reservation. The amount is always positive; the
 direction is its `kind`.

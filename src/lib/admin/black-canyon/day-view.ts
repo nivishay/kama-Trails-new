@@ -12,6 +12,7 @@ import {
   RESERVATION_KIND_LABEL,
   RESERVATION_STATUS,
   SEAT_STATUS,
+  isCancelledReservation,
 } from "./types";
 import type {
   BookingRow,
@@ -32,7 +33,7 @@ export function referenceLabel(reference: string): string {
 export interface ReservationLine {
   /** "מקורי · A-17" */
   title: string;
-  /** Seats shown struck through (an authority-cancelled reservation's former seats). */
+  /** Seats shown struck through (a cancelled reservation's former seats). */
   struckSeats: number | null;
   /** "20 מקומות" / "0 מקומות" / "התבקשו 20 מקומות" */
   seatsText: string;
@@ -56,7 +57,7 @@ export function reservationLine(
         : `לתשלום ${ils(reservation.amount_due)}`,
   };
 
-  if (reservation.status === RESERVATION_STATUS.CANCELLED_BY_AUTHORITY) {
+  if (isCancelledReservation(reservation.status)) {
     return {
       ...base,
       struckSeats: reservation.seats_approved ?? reservation.seats_requested,

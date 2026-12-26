@@ -16,9 +16,19 @@ export const RESERVATION_STATUS = {
   CONFIRMED: "confirmed",
   REJECTED: "rejected",
   CANCELLED_BY_AUTHORITY: "cancelled_by_authority",
+  /** We withdrew the request before the INPA approved it. */
+  CANCELLED_BY_US: "cancelled_by_us",
 } as const;
 export type ReservationStatus =
   (typeof RESERVATION_STATUS)[keyof typeof RESERVATION_STATUS];
+
+/** Cancelled by either side: the reservation is over and nothing more can be done to it. */
+export function isCancelledReservation(status: ReservationStatus): boolean {
+  return (
+    status === RESERVATION_STATUS.CANCELLED_BY_AUTHORITY ||
+    status === RESERVATION_STATUS.CANCELLED_BY_US
+  );
+}
 
 export const CHANGE_KIND = {
   REDUCE: "reduce",
@@ -82,6 +92,7 @@ export const RESERVATION_STATUS_LABEL: Record<ReservationStatus, string> = {
   confirmed: "אושר",
   rejected: "נדחה",
   cancelled_by_authority: "בוטל על ידי הרשות",
+  cancelled_by_us: "בוטל לבקשתכם",
 };
 
 export const CHANGE_KIND_LABEL: Record<ChangeKind, string> = {
@@ -141,6 +152,10 @@ export const RESERVATION_STATUS_PILL: Record<ReservationStatus, StatusLabel> = {
   cancelled_by_authority: {
     text: RESERVATION_STATUS_LABEL.cancelled_by_authority,
     tone: "red",
+  },
+  cancelled_by_us: {
+    text: RESERVATION_STATUS_LABEL.cancelled_by_us,
+    tone: "grey",
   },
 };
 

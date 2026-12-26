@@ -235,6 +235,26 @@ export function decideChange(
   });
 }
 
+// --- INPA emails ----------------------------------------------------------------------------
+
+/** Applies an email to its reservation (creating it if needed) and returns the reservation. */
+export function applyInpaEmail(
+  client: SupabaseClient,
+  emailId: string,
+): Promise<AuthorityReservationRow> {
+  return callRpc<AuthorityReservationRow>(client, "bc_apply_inpa_email", {
+    p_id: emailId,
+  });
+}
+
+/** Takes an email off the list without changing any reservation. */
+export function dismissInpaEmail(
+  client: SupabaseClient,
+  emailId: string,
+): Promise<unknown> {
+  return callRpc(client, "bc_dismiss_inpa_email", { p_id: emailId });
+}
+
 // --- Retention ------------------------------------------------------------------------------
 
 /** How many bookings are (dryRun) or were anonymized. 0 while no retention period is set. */

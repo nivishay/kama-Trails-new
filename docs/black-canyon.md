@@ -29,6 +29,7 @@ Every RPC is `security definer`, admin-gated and row-locking, and returns the af
 | `bc_record_attendance` | everyone came ⇒ reason and note cleared |
 | `bc_add_reservation` / `bc_update_reservation` | first of a day = `original`, later = `supplement`; a confirmed reservation keeps its requested seats |
 | `bc_confirm_reservation` / `bc_cancel_by_authority` | cancelling is idempotent and keeps customer bookings |
+| `bc_apply_inpa_email` / `bc_dismiss_inpa_email` | approve or put aside an email from the INPA; see [`inpa-email-setup.md`](inpa-email-setup.md) |
 | `bc_record_authority_payment` | amount > 0; the direction is `kind` |
 | `bc_add_change` / `bc_decide_change` | only on a confirmed reservation; deciding twice is a no-op, flipping is refused |
 

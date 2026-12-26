@@ -21,6 +21,7 @@ import {
 } from "@/lib/admin/black-canyon/hebrew-dates";
 import { israelTodayIso } from "@/lib/admin/black-canyon/iso-dates";
 import { ils } from "@/lib/admin/black-canyon/money";
+import { countPendingInpaEmails } from "@/lib/admin/black-canyon/inpa-emails";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,6 +30,7 @@ import {
   calendarPath,
   dayPath,
   debtsPath,
+  inpaEmailsPath,
   newBookingPath,
 } from "./paths";
 import type {
@@ -123,12 +125,14 @@ function NextToursPanel({ tours }: { tours: DaySummary[] }) {
 export default async function BlackCanyonHomePage() {
   const client = await createSupabaseServerClient();
   const today = israelTodayIso();
-  const [rules, days, activeBookings, debtReservations] = await Promise.all([
-    fetchBusinessRules(client),
-    fetchTourDays(client, overviewRange(today)),
-    fetchActiveBookings(client),
-    fetchDebtReservations(client),
-  ]);
+  const [rules, days, activeBookings, debtReservations, pendingEmails] =
+    await Promise.all([
+      fetchBusinessRules(client),
+      fetchTourDays(client, overviewRange(today)),
+      fetchActiveBookings(client),
+      fetchDebtReservations(client),
+      countPendingInpaEmails(client),
+    ]);
   const overview = buildOverview(days, today, rules);
   const customer = customerDebt(activeBookings);
   const authority = authorityDebts(debtReservations);
@@ -144,6 +148,17 @@ export default async function BlackCanyonHomePage() {
           <Link href={newBookingPath()}>הזמנה חדשה +</Link>
         </Button>
       </header>
+
+      {pendingEmails > 0 ? (
+        <Link
+          href={inpaEmailsPath()}
+          className="block rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 hover:underline"
+        >
+          {pendingEmails === 1
+            ? "מייל אחד מהרשות ממתין לאישור שלך"
+            : `${pendingEmails} מיילים מהרשות ממתינים לאישור שלך`}
+        </Link>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <StatCard

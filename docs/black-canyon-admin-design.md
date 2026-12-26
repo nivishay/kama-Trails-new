@@ -84,6 +84,7 @@ cancel/refund flows). Do not duplicate it; the Black Canyon section is a **separ
 - Making the INPA approved-seat count drive a departure's `max_capacity` (part of the later unification).
 - Email intake / website connection ("Tier 2" in the Django README). We only keep the nullable
   `external_source`/`external_id` columns + unique index so Tier 2 needs no migration.
+  _Update: INPA email intake was built later; see [`inpa-email-setup.md`](inpa-email-setup.md)._
 - 2FA, public pages, WhatsApp/e-mail messaging, payments through Cardcom for these bookings.
 
 ---

@@ -522,6 +522,17 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
 - [ ] **Every new Black Canyon action must use `runAsAdmin` / `saveAndRedirect`, and every route
   handler `adminClientOrNull`** (`admin-client.ts`): the layout's check does not protect them.
 
+### INPA email intake (`docs/inpa-email-setup.md`)
+
+- [ ] **Apply `20261227090000_bc_inpa_emails.sql`** after the four above, Preview first, **before merging**: the
+  section's home page counts pending emails and errors without the table.
+- [ ] **Set `INPA_EMAIL_SECRET` and `INPA_EMAIL_SENDERS`** in Vercel (a different secret per environment) and install the
+  script in the Google account that receives the emails. Until then the endpoint answers 503.
+- [ ] **Run the script once against the real mailbox.** It is tested with stand-ins for Google's services only, and the
+  parser with invented emails in the wording of three real ones (request, approval, cancellation).
+- [ ] **Get a real refusal, quantity-change and authority-cancellation email** and teach `src/lib/inpa-email/parse.ts`
+  about them (with invented details). Until then they are listed for manual handling.
+
 ## Operational readiness
 
 - [ ] Error monitoring / logging wired for production.

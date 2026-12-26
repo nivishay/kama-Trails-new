@@ -56,6 +56,11 @@ export function debtsPath(reservationId?: string): string {
   return `${BLACK_CANYON_ROOT}/debts`;
 }
 
+/** Emails from the INPA waiting for the admin's approval. */
+export function inpaEmailsPath(): string {
+  return `${BLACK_CANYON_ROOT}/inpa-emails`;
+}
+
 export function settingsPath(): string {
   return `${BLACK_CANYON_ROOT}/settings`;
 }

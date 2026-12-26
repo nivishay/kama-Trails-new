@@ -54,6 +54,18 @@ describe("reservationLine", () => {
     expect(line).toMatchObject({ struckSeats: 24, seatsText: "0 מקומות" });
   });
 
+  it("strikes the requested seats of a request we withdrew", () => {
+    const line = reservationLine(
+      makeReservation({
+        status: RESERVATION_STATUS.CANCELLED_BY_US,
+        seats_approved: null,
+        seats_requested: 12,
+      }),
+    );
+
+    expect(line).toMatchObject({ struckSeats: 12, seatsText: "0 מקומות" });
+  });
+
   it("falls back to the requested seats for a cancelled reservation that was never approved", () => {
     const line = reservationLine(
       makeReservation({

@@ -31,6 +31,7 @@ import {
   RESERVATION_KIND_LABEL,
   RESERVATION_STATUS,
   RESERVATION_STATUS_PILL,
+  isCancelledReservation,
 } from "@/lib/admin/black-canyon/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -58,7 +59,7 @@ export default async function ReservationDetailPage({
   const changesAllowed = reservation.status === RESERVATION_STATUS.CONFIRMED;
   const seatsLocked =
     reservation.status === RESERVATION_STATUS.CONFIRMED ||
-    reservation.status === RESERVATION_STATUS.CANCELLED_BY_AUTHORITY;
+    isCancelledReservation(reservation.status);
 
   return (
     <div className="space-y-6">
