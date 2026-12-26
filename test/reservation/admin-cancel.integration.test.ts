@@ -35,12 +35,14 @@ describe('admin_cancel_booking (DECISIONS #13/#15/#25)', () => {
     const { departure } = await createDeparture({ price: 180 });
     const bookingId = await bookAndConfirm(departure.id, 2, 360);
     const client = await adminSession();
+    // Unique per run: payments has UNIQUE(provider, provider_ref), so a fixed ref collides on a reused DB.
+    const refundRef = `refund-${randomUUID()}`;
 
     const { data, error } = await client.rpc('admin_cancel_booking', {
       p_booking_id: bookingId,
       p_reason: 'customer_request',
       p_refund_amount: 310, // e.g. 360 paid − 50 fee
-      p_refund_provider_ref: 'refund-xyz',
+      p_refund_provider_ref: refundRef,
     });
 
     expect(error).toBeNull();
@@ -55,7 +57,7 @@ describe('admin_cancel_booking (DECISIONS #13/#15/#25)', () => {
     expect(refunds).toHaveLength(1);
     expect(Number(refunds[0].amount)).toBe(310);
     expect(refunds[0].status).toBe('succeeded');
-    expect(refunds[0].provider_ref).toBe('refund-xyz');
+    expect(refunds[0].provider_ref).toBe(refundRef);
   });
 
   it('does not write a refund row when the refund amount is zero (full-forfeit / unpaid)', async () => {
@@ -84,7 +86,7 @@ describe('admin_cancel_booking (DECISIONS #13/#15/#25)', () => {
       p_booking_id: bookingId,
       p_reason: 'departure_cancelled',
       p_refund_amount: 180,
-      p_refund_provider_ref: 'refund-once',
+      p_refund_provider_ref: `refund-${randomUUID()}`,
     };
     await client.rpc('admin_cancel_booking', args);
     const { error } = await client.rpc('admin_cancel_booking', args);

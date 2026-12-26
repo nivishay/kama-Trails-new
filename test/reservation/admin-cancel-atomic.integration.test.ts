@@ -106,10 +106,12 @@ describe('admin_begin_cancellation + admin_record_refund (race-safe cancel)', ()
       p_reason: 'customer_request',
     });
 
+    // Unique per run: payments has UNIQUE(provider, provider_ref), so a fixed ref collides on a reused DB.
+    const refundRef = `refund-${randomUUID()}`;
     const args = {
       p_booking_id: bookingId,
       p_refund_amount: 310,
-      p_refund_provider_ref: 'refund-abc',
+      p_refund_provider_ref: refundRef,
       p_provider: 'cardcom',
     };
     expect((await client.rpc('admin_record_refund', args)).error).toBeNull();
@@ -118,7 +120,7 @@ describe('admin_begin_cancellation + admin_record_refund (race-safe cancel)', ()
     const refunds = (await getPayments(bookingId)).filter((p) => p.kind === 'refund');
     expect(refunds).toHaveLength(1);
     expect(Number(refunds[0].amount)).toBe(310);
-    expect(refunds[0].provider_ref).toBe('refund-abc');
+    expect(refunds[0].provider_ref).toBe(refundRef);
   });
 
   it('rejects a non-admin caller on both primitives', async () => {

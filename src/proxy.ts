@@ -32,14 +32,15 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims() refreshes an expired session like getUser(), but verifies the token's signature
+  // locally when the project signs with asymmetric keys, sparing every admin click a round trip to
+  // the auth server. (With a legacy shared secret it falls back to getUser() by itself.)
+  const { data } = await supabase.auth.getClaims();
 
   const { pathname } = request.nextUrl;
   const isLogin = pathname === LOGIN_PATH;
 
-  if (!user && !isLogin) {
+  if (!data?.claims && !isLogin) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = LOGIN_PATH;
     return NextResponse.redirect(loginUrl);

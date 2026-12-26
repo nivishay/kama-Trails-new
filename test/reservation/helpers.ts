@@ -11,6 +11,17 @@ export const admin: SupabaseClient = createClient(SUPABASE_URL, SERVICE_ROLE_KEY
   auth: { persistSession: false },
 });
 
+// Relative to today so the suite doesn't rot: a fixed date eventually falls
+// inside the registration-closed window and every booking test fails.
+const FUTURE_DEPARTURE_OFFSET_DAYS = 90;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+export function futureDepartureDate(): string {
+  return new Date(Date.now() + FUTURE_DEPARTURE_OFFSET_DAYS * MS_PER_DAY)
+    .toISOString()
+    .slice(0, 10);
+}
+
 export interface Trail {
   id: string;
   name: string;
@@ -55,7 +66,7 @@ export async function createDeparture({
     .from('departures')
     .insert({
       trail_id: trail.id,
-      date: '2026-12-01',
+      date: futureDepartureDate(),
       departure_time: randomUUID().slice(0, 8), // keep the unique-slot constraint happy across tests
       price,
       max_capacity: maxCapacity,
@@ -166,6 +177,23 @@ export async function getBooking(bookingId: string) {
   return data;
 }
 
+/** A fresh signed-in user with no admin role, through the real auth flow. */
+export async function signedUpUser(): Promise<{ client: SupabaseClient; userId: string }> {
+  const email = `user-${randomUUID().slice(0, 8)}@example.com`;
+  const password = randomUUID();
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+  });
+  if (error) throw new Error(`create user failed: ${error.message}`);
+
+  const client = createClient(SUPABASE_URL, ANON_KEY, { auth: { persistSession: false } });
+  const { error: signInError } = await client.auth.signInWithPassword({ email, password });
+  if (signInError) throw new Error(`sign-in failed: ${signInError.message}`);
+  return { client, userId: data.user.id };
+}
+
 // A signed-in ADMIN client (auth.uid() set + profiles.role='admin'), for the admin-only RPCs
 // (list_departures_admin, admin_create_booking). Provisioned once via the service-role Admin
 // API and reused, so is_admin() is genuinely true rather than bypassed by service_role.
@@ -173,24 +201,9 @@ let adminSessionPromise: Promise<SupabaseClient> | undefined;
 
 export function adminSession(): Promise<SupabaseClient> {
   adminSessionPromise ??= (async () => {
-    const email = `admin-${randomUUID().slice(0, 8)}@example.com`;
-    const password = randomUUID();
-    const { data: created, error: createError } = await admin.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-    });
-    if (createError) throw new Error(`create admin user failed: ${createError.message}`);
-
-    const { error: promoteError } = await admin
-      .from('profiles')
-      .update({ role: 'admin' })
-      .eq('id', created.user!.id);
-    if (promoteError) throw new Error(`promote admin failed: ${promoteError.message}`);
-
-    const client = createClient(SUPABASE_URL, ANON_KEY, { auth: { persistSession: false } });
-    const { error: signInError } = await client.auth.signInWithPassword({ email, password });
-    if (signInError) throw new Error(`admin sign-in failed: ${signInError.message}`);
+    const { client, userId } = await signedUpUser();
+    const { error } = await admin.from('profiles').update({ role: 'admin' }).eq('id', userId);
+    if (error) throw new Error(`promote admin failed: ${error.message}`);
     return client;
   })();
   return adminSessionPromise;
@@ -206,7 +219,7 @@ export async function createPrivateDeparture(price = 250): Promise<{
     .from('departures')
     .insert({
       trail_id: trail.id,
-      date: '2026-12-20',
+      date: futureDepartureDate(),
       departure_time: randomUUID().slice(0, 8),
       price,
       max_capacity: 10,
