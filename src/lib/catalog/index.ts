@@ -71,13 +71,17 @@ export async function getDepartureForCheckout(
   departureId: string,
 ): Promise<CheckoutDeparture | null> {
   const supabase = createSupabasePublicClient();
-  const { data, error } = await supabase
-    .from("departures")
-    .select(
-      "id, trail_id, date, departure_time, price, status, trails(name, slug)",
-    )
-    .eq("id", departureId)
-    .maybeSingle();
+  const [{ data, error }, { data: freeSpots, error: freeError }] =
+    await Promise.all([
+      supabase
+        .from("departures")
+        .select(
+          "id, trail_id, date, departure_time, price, status, trails(name, slug)",
+        )
+        .eq("id", departureId)
+        .maybeSingle(),
+      supabase.rpc("free_spots", { p_departure_id: departureId }),
+    ]);
   if (error) {
     throw new Error(
       `Failed to load departure ${departureId}: ${error.message}`,
@@ -85,12 +89,6 @@ export async function getDepartureForCheckout(
   }
   if (!data) return null;
 
-  const { data: freeSpots, error: freeError } = await supabase.rpc(
-    "free_spots",
-    {
-      p_departure_id: departureId,
-    },
-  );
   if (freeError) {
     throw new Error(
       `Failed to load free spots for departure ${departureId}: ${freeError.message}`,

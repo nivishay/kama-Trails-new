@@ -19,12 +19,18 @@ export function sumShekels(amounts: readonly number[]): number {
   );
 }
 
+// Building a formatter is slow (tables format hundreds of amounts), so they are shared.
+const WHOLE_SHEKELS = new Intl.NumberFormat("he-IL", {
+  maximumFractionDigits: 2,
+});
+const SHEKELS_AND_AGOROT = new Intl.NumberFormat("he-IL", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 /** "₪1,500" — agorot are shown only when there are any ("₪1,234.50"). */
 export function ils(amount: number): string {
   const hasAgorot = toAgorot(amount) % AGOROT_PER_SHEKEL !== 0;
-  const formatted = new Intl.NumberFormat("he-IL", {
-    minimumFractionDigits: hasAgorot ? 2 : 0,
-    maximumFractionDigits: 2,
-  }).format(amount);
-  return `₪${formatted}`;
+  const formatter = hasAgorot ? SHEKELS_AND_AGOROT : WHOLE_SHEKELS;
+  return `₪${formatter.format(amount)}`;
 }

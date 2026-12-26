@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import { getDeparturesForTrail, getTrails } from "@/lib/catalog";
 import { nextUpcomingDeparture } from "@/lib/catalog/availability";
-import type { DepartureAvailability } from "@/lib/catalog/types";
+import type { DepartureAvailability, Trail } from "@/lib/catalog/types";
 import { tripPhotosPublicUrl } from "@/lib/catalog/trail-image";
 import { SITE_HERO_VIDEO, SITE_HERO_POSTER } from "@/lib/site";
 import { PageHero } from "@/components/layout/page-hero";
 import { CatalogGrid } from "@/components/catalog/catalog-grid";
-import type { TrailCardItem } from "@/components/catalog/trail-card";
+import type {
+  TrailCardItem,
+  TrailCardTrail,
+} from "@/components/catalog/trail-card";
 
 // Catalog data changes rarely; serve statically and regenerate in the
 // background (ISR) so visitors get a cached page instead of a fresh
@@ -37,6 +40,25 @@ function groupByTrail(
   return byTrail;
 }
 
+/**
+ * Only what a card shows. The grid is a client component, so everything passed to it is sent to
+ * the browser inside the page, and the full trail carries long texts and a whole gallery.
+ */
+function toCardTrail(trail: Trail): TrailCardTrail {
+  return {
+    id: trail.id,
+    slug: trail.slug,
+    name: trail.name,
+    region: trail.region,
+    region_label: trail.region_label,
+    difficulty: trail.difficulty,
+    difficulty_label: trail.difficulty_label,
+    price: trail.price,
+    hero_image: trail.hero_image,
+    gallery: trail.gallery.slice(0, 1), // the fallback photo
+  };
+}
+
 export default async function TrailsPage() {
   const [trails, departures] = await Promise.all([
     getTrails(),
@@ -45,7 +67,7 @@ export default async function TrailsPage() {
 
   const byTrail = groupByTrail(departures);
   const items: TrailCardItem[] = trails.map((trail) => ({
-    trail,
+    trail: toCardTrail(trail),
     nextDeparture: nextUpcomingDeparture(byTrail.get(trail.id) ?? []),
   }));
 

@@ -475,6 +475,15 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
   unexpected `profiles.role = 'admin'` rows exist (`select id, created_at from profiles where
   role = 'admin'`) and demote any you don't recognise.
 
+## Admin scale (found in the efficiency pass, not changed)
+
+- [ ] **Totals stop counting at 1,000 rows.** PostgREST caps a response, so the dashboard's
+  "משתתפים מאושרים" tile (`src/lib/admin/stats.ts`) and the per-departure counts on the bookings index
+  (`getDepartureBookingCounts` in `src/lib/admin/bookings.ts`) are understated past 1,000 bookings, and
+  `getLeads` stops at 1,000 leads. `fetchAllPages` or a database-side count fixes it.
+- [ ] **RLS calls `is_admin()` once per row.** `(select public.is_admin())` in the policies runs it once
+  per query: 18 ms to under 1 ms on 1,443 customers locally. Needs a migration on Preview and prod.
+
 ## Black Canyon admin section (`bc_*`, design: `docs/black-canyon-admin-design.md`)
 
 - [ ] **Apply the four `bc_*` migrations, in this order, before merging** (`kama_trails_preview`

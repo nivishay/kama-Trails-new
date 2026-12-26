@@ -21,7 +21,7 @@ export async function getAdminStats(): Promise<AdminStats> {
   const supabase = await createSupabaseServerClient();
   const today = todayIso();
 
-  const [upcoming, confirmed, participantRows, leads] = await Promise.all([
+  const [upcoming, confirmed, leads] = await Promise.all([
     supabase
       .from("departures")
       .select("*", { count: "exact", head: true })
@@ -29,11 +29,7 @@ export async function getAdminStats(): Promise<AdminStats> {
       .eq("status", "open"),
     supabase
       .from("bookings")
-      .select("*", { count: "exact", head: true })
-      .eq("status", "confirmed"),
-    supabase
-      .from("bookings")
-      .select("participants_count")
+      .select("participants_count", { count: "exact" })
       .eq("status", "confirmed"),
     supabase
       .from("leads")
@@ -41,14 +37,13 @@ export async function getAdminStats(): Promise<AdminStats> {
       .eq("status", "new"),
   ]);
 
-  const firstError =
-    upcoming.error ?? confirmed.error ?? participantRows.error ?? leads.error;
+  const firstError = upcoming.error ?? confirmed.error ?? leads.error;
   if (firstError) {
     throw new Error(`Failed to load stats: ${firstError.message}`);
   }
 
   const confirmedParticipants = (
-    (participantRows.data ?? []) as { participants_count: number }[]
+    (confirmed.data ?? []) as { participants_count: number }[]
   ).reduce((sum, row) => sum + row.participants_count, 0);
 
   return {

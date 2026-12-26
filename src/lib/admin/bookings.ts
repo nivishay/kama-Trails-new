@@ -39,7 +39,8 @@ export interface DepartureBookingCounts {
 
 const BOOKING_COLUMNS =
   "id, registrant_name, phone, email, participants_count, status, " +
-  "total_amount, deposit_amount, cancellation_reason, created_at, access_token";
+  "total_amount, deposit_amount, cancellation_reason, created_at, access_token, " +
+  "payments(document_number, document_url)";
 
 interface BookingRow {
   id: string;
@@ -53,10 +54,11 @@ interface BookingRow {
   cancellation_reason: string | null;
   created_at: string;
   access_token: string;
+  /** The succeeded charges only (see the query's filters). */
+  payments: PaymentRow[];
 }
 
 interface PaymentRow {
-  booking_id: string;
   document_number: number | null;
   document_url: string | null;
 }
@@ -66,44 +68,26 @@ export async function getBookingsForDeparture(
   departureId: string,
 ): Promise<AdminBooking[]> {
   const supabase = await createSupabaseServerClient();
+  // The embedded ledger rows give the paid state + receipt ref. Only charge rows carry the receipt:
+  // refund rows (kind='refund') must never be mistaken for the payment that issued the חשבונית (#22).
   const { data, error } = await supabase
     .from("bookings")
     .select(BOOKING_COLUMNS)
     .eq("departure_id", departureId)
+    .eq("payments.status", "succeeded")
+    .in("payments.kind", ["deposit", "balance"])
     .order("created_at", { ascending: true });
 
   if (error) {
     throw new Error(`Failed to load bookings: ${error.message}`);
   }
   const bookings = (data ?? []) as unknown as BookingRow[];
-  if (bookings.length === 0) return [];
-
-  // Read the ledger for paid state + receipt ref. Only charge rows carry the receipt — refund
-  // rows (kind='refund') must never be mistaken for the payment that issued the חשבונית (#22).
-  const { data: paymentData, error: paymentError } = await supabase
-    .from("payments")
-    .select("booking_id, document_number, document_url")
-    .eq("status", "succeeded")
-    .in("kind", ["deposit", "balance"])
-    .in(
-      "booking_id",
-      bookings.map((booking) => booking.id),
-    );
-
-  if (paymentError) {
-    throw new Error(`Failed to load payments: ${paymentError.message}`);
-  }
-
-  const paymentsByBooking = new Map<string, PaymentRow>();
-  for (const payment of (paymentData ?? []) as unknown as PaymentRow[]) {
-    paymentsByBooking.set(payment.booking_id, payment);
-  }
 
   return bookings.map((booking) => {
-    const payment = paymentsByBooking.get(booking.id);
-    const paid = payment != null;
     // Keep the raw access_token internal — expose only the built pay-link (held bookings only).
-    const { access_token, ...rest } = booking;
+    const { access_token, payments, ...rest } = booking;
+    const payment = payments.at(-1);
+    const paid = payment != null;
     return {
       ...rest,
       payLink: payLinkForBooking(booking.status, access_token),

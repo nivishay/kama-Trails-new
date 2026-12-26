@@ -2,6 +2,17 @@
 
 export const ISRAEL_TIME_ZONE = "Asia/Jerusalem";
 
+// Building a formatter is slow, so one is shared.
+const ISRAEL_WALL_TIME = new Intl.DateTimeFormat("en-CA", {
+  timeZone: ISRAEL_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
 /**
  * Interpret a `<input type="datetime-local">` wall-clock value (e.g. "2026-12-01T08:00", no
  * zone) as Israel local time and return the matching UTC instant as an ISO string — so it can
@@ -33,15 +44,7 @@ export function utcIsoToIsraelWallTime(iso: string | null | undefined): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
 
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: ISRAEL_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).formatToParts(date);
+  const parts = ISRAEL_WALL_TIME.formatToParts(date);
 
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   const hour = get("hour") === "24" ? "00" : get("hour");

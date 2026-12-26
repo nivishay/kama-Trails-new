@@ -11,8 +11,23 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+/** The trail fields a card shows. */
+export type TrailCardTrail = Pick<
+  Trail,
+  | "id"
+  | "slug"
+  | "name"
+  | "region"
+  | "region_label"
+  | "difficulty"
+  | "difficulty_label"
+  | "price"
+  | "hero_image"
+  | "gallery"
+>;
+
 export interface TrailCardItem {
-  trail: Trail;
+  trail: TrailCardTrail;
   nextDeparture: DepartureAvailability | null;
 }
 
