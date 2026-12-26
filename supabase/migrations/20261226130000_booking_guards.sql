@@ -14,8 +14,28 @@
 --
 -- create or replace keeps the existing grants.
 
--- 1. Private departures: admins only (they are covered by "departures: admin write", for all).
-alter policy "departures: public read" on public.departures using (is_private = false);
+-- 1. Private departures: admins only. The existing public read policy is not named the same in every
+--    database, so every read policy that isn't about admins is replaced, whatever it is called.
+do $$
+declare
+  p record;
+begin
+  for p in
+    select policyname
+    from pg_policies
+    where schemaname = 'public'
+      and tablename = 'departures'
+      and cmd = 'SELECT'
+      and qual not like '%is_admin()%'
+  loop
+    execute format('drop policy %I on public.departures', p.policyname);
+  end loop;
+end;
+$$;
+
+drop policy if exists "departures: public read" on public.departures;
+create policy "departures: public read" on public.departures
+  for select using (is_private = false or (select public.is_admin()));
 
 -- 1 + 7.
 CREATE OR REPLACE FUNCTION public.book_trip(p_departure_id uuid, p_registrant_name text, p_phone text, p_email text, p_participants_count integer, p_accept_policy boolean, p_sign_waiver boolean, p_marketing_opt_in boolean DEFAULT false)
