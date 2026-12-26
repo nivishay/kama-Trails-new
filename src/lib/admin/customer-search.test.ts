@@ -3,7 +3,6 @@ import {
   normalizePhoneIl,
   sanitizeSearchTerm,
   buildCustomerSearchOr,
-  countHistoryByCustomer,
 } from "./customer-search";
 
 describe("normalizePhoneIl", () => {
@@ -52,27 +51,27 @@ describe("buildCustomerSearchOr", () => {
     expect(or).toContain("full_name.ilike.%דנה%");
   });
 
+  it.each(["dana12@example.com", "דנה 2"])(
+    "does not match the digits inside %s against phone numbers",
+    (term) => {
+      expect(buildCustomerSearchOr(term)).not.toContain("phone_key");
+    },
+  );
+
+  it.each(["+972 50-123-4567", "050.123.4567", "(050) 1234567"])(
+    "still recognises the phone format %s",
+    (term) => {
+      expect(buildCustomerSearchOr(term)).toContain(
+        "phone_key.ilike.%972501234567%",
+      );
+    },
+  );
+
   it("does not let a comma injection break the filter", () => {
     const or = buildCustomerSearchOr("a,email.ilike.x");
     // The comma is neutralized so the term stays a single ilike value, not extra clauses.
     expect(or).toBe(
       "full_name.ilike.%a email.ilike.x%,email.ilike.%a email.ilike.x%,phone.ilike.%a email.ilike.x%",
     );
-  });
-});
-
-describe("countHistoryByCustomer", () => {
-  it("counts bookings and leads per customer and ignores null ids", () => {
-    const counts = countHistoryByCustomer(
-      [{ customer_id: "a" }, { customer_id: "a" }, { customer_id: null }],
-      [{ customer_id: "a" }, { customer_id: "b" }],
-    );
-    expect(counts.get("a")).toEqual({ bookings: 2, leads: 1 });
-    expect(counts.get("b")).toEqual({ bookings: 0, leads: 1 });
-    expect(counts.has("null")).toBe(false);
-  });
-
-  it("returns an empty map for no history", () => {
-    expect(countHistoryByCustomer([], []).size).toBe(0);
   });
 });

@@ -1,4 +1,5 @@
-import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchAllPages } from "../fetch-all-pages";
 import { describeAuditRow, type ChangeLogEntry } from "./change-log";
 import { unwrapQuery } from "./rpc";
 import { phoneSearchDigits } from "./phones";
@@ -44,28 +45,6 @@ export interface AbsenceReason {
   sort_order: number;
   /** Hidden reasons stay on the bookings that used them but are not offered for new ones. */
   is_active: boolean;
-}
-
-// PostgREST caps every response (max_rows, 1,000 by default), so a single request would silently
-// drop rows, and understate debts, once the business outgrows it.
-const MAX_ROWS_PER_REQUEST = 1000;
-
-/** Every row of a query, page by page. The query must have a stable order. */
-async function fetchAllPages<Row>(
-  fetchPage: (
-    from: number,
-    to: number,
-  ) => PromiseLike<{ data: unknown; error: PostgrestError | null }>,
-  failure: string,
-  pageSize = MAX_ROWS_PER_REQUEST,
-): Promise<Row[]> {
-  const rows: Row[] = [];
-  for (let from = 0; ; from += pageSize) {
-    const result = await fetchPage(from, from + pageSize - 1);
-    const page = unwrapQuery(result, failure) as Row[];
-    rows.push(...page);
-    if (page.length < pageSize) return rows;
-  }
 }
 
 /** Tour days in [from, to] (inclusive, "YYYY-MM-DD"), oldest first, with everything summaries need. */
@@ -247,7 +226,7 @@ function searchClause(search: string): string | null {
 export async function fetchBookings(
   client: SupabaseClient,
   filters: BookingFilters = {},
-  pageSize = MAX_ROWS_PER_REQUEST,
+  pageSize?: number,
 ): Promise<BookingWithDate[]> {
   const clause = filters.search ? searchClause(filters.search) : null;
   const rows = await fetchAllPages<BookingWithTourJoin>(
