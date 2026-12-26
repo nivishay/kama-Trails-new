@@ -130,6 +130,12 @@ test.describe("Black Canyon admin", () => {
     // The banner travels in a one-time cookie: never in the URL, gone after a reload, and a
     // crafted ?error= link shows nothing.
     expect(page.url()).not.toMatch(/notice|error/);
+    // The page clears the cookie once it hydrates; reloading sooner would show the banner again.
+    await expect
+      .poll(async () =>
+        (await page.context().cookies(page.url())).map((c) => c.name),
+      )
+      .not.toContain("bc_flash");
     await page.reload();
     await expect(
       page.getByRole("heading", { name: "חובות מול הרשות" }),
