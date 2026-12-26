@@ -1,8 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import {
-  buildCustomerSearchOr,
-  countHistoryByCustomer,
-} from "./customer-search";
+import { fetchCustomerList, type CustomerListItem } from "./customer-list";
 
 // Admin Customers view (SBC) — the deduplicated Customer list with per-person history
 // (DECISIONS #56, issue #34). Read-only slice: list + search by phone/email/name, and a
@@ -10,24 +7,7 @@ import {
 // RLS gates every read (the customers table is admin-only).
 
 export type MarketingConsentSource =
-  | "checkout"
-  | "lead_form"
-  | "import"
-  | "admin"
-  | null;
-
-/** A customer row in the list, with rollup counts of their history. */
-export interface CustomerListItem {
-  id: string;
-  full_name: string | null;
-  phone: string | null;
-  email: string | null;
-  marketing_opt_in: boolean;
-  needs_review: boolean;
-  created_at: string;
-  bookings_count: number;
-  leads_count: number;
-}
+  "checkout" | "lead_form" | "import" | "admin" | null;
 
 /** The full per-customer detail: contact + consent + their bookings and leads. */
 export interface CustomerDetail {
@@ -62,62 +42,11 @@ export interface CustomerLead {
   created_at: string;
 }
 
-const CUSTOMER_LIST_COLUMNS =
-  "id, full_name, phone, email, marketing_opt_in, needs_review, created_at";
-
-/**
- * The deduplicated customer list, optionally filtered by a name/email/phone search. Customers
- * flagged for review (cross-match conflict) sort first so the admin sees them. History counts
- * are aggregated in memory (customer volumes are small, mirroring the bookings rollup).
- */
+/** The deduplicated customer list, optionally filtered by a name/email/phone search. */
 export async function listCustomers(
   search?: string,
 ): Promise<CustomerListItem[]> {
-  const supabase = await createSupabaseServerClient();
-
-  let query = supabase.from("customers").select(CUSTOMER_LIST_COLUMNS);
-  const orFilter = search ? buildCustomerSearchOr(search) : null;
-  if (orFilter) {
-    query = query.or(orFilter);
-  }
-  const { data, error } = await query
-    .order("needs_review", { ascending: false })
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    throw new Error(`Failed to load customers: ${error.message}`);
-  }
-  const customers = (data ?? []) as unknown as Omit<
-    CustomerListItem,
-    "bookings_count" | "leads_count"
-  >[];
-  if (customers.length === 0) return [];
-
-  const ids = customers.map((customer) => customer.id);
-  const [bookings, leads] = await Promise.all([
-    supabase.from("bookings").select("customer_id").in("customer_id", ids),
-    supabase.from("leads").select("customer_id").in("customer_id", ids),
-  ]);
-  if (bookings.error) {
-    throw new Error(`Failed to load customer bookings: ${bookings.error.message}`);
-  }
-  if (leads.error) {
-    throw new Error(`Failed to load customer leads: ${leads.error.message}`);
-  }
-
-  const counts = countHistoryByCustomer(
-    (bookings.data ?? []) as { customer_id: string | null }[],
-    (leads.data ?? []) as { customer_id: string | null }[],
-  );
-
-  return customers.map((customer) => {
-    const rollup = counts.get(customer.id) ?? { bookings: 0, leads: 0 };
-    return {
-      ...customer,
-      bookings_count: rollup.bookings,
-      leads_count: rollup.leads,
-    };
-  });
+  return fetchCustomerList(await createSupabaseServerClient(), search);
 }
 
 /** One customer with their full bookings + leads history, or null if not found. */

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { anon, admin, createDeparture } from './helpers';
+import { fetchCustomerList } from '@/lib/admin/customer-list';
+import { anon, admin, adminSession, createDeparture, signedUpUser } from './helpers';
 
 // Integration coverage for the first-class deduplicated Customer entity (#25, DECISIONS #55).
 // Runs against a local Supabase stack (`supabase start` + `db reset`) via the anon path,
@@ -126,5 +127,47 @@ describe('Customer entity — match-or-create (#25)', () => {
     const { data } = await anon.from('customers').select('*').limit(1);
     // Admin-only RLS: anon sees zero rows (deny), never other people’s PII.
     expect(data).toEqual([]);
+  });
+});
+
+describe('Admin customer list', () => {
+  it('counts each customer’s bookings and leads', async () => {
+    const { departure } = await createDeparture();
+    const contact = uniqueContact();
+    await bookAs(departure.id, contact);
+    await submitLead(contact);
+    await submitLead(contact);
+
+    const customers = await fetchCustomerList(await adminSession(), contact.email);
+
+    expect(customers).toHaveLength(1);
+    expect(customers[0]).toMatchObject({ bookings_count: 1, leads_count: 2 });
+  });
+
+  // Regression: the history was looked up by sending every customer id in one URL, which the
+  // gateway rejects (414) at about 200 customers, so the page crashed once the list grew.
+  // Past 1,000 the response cap would silently drop customers instead.
+  it('returns every customer when there are more than one response can hold', async () => {
+    const total = 1050;
+    const batchName = `bulk-${randomUUID()}`;
+    const { error } = await admin
+      .from('customers')
+      .insert(Array.from({ length: total }, () => ({ full_name: batchName })));
+    expect(error).toBeNull();
+
+    try {
+      const customers = await fetchCustomerList(await adminSession(), batchName);
+      const everyone = await fetchCustomerList(await adminSession());
+
+      expect(new Set(customers.map((customer) => customer.id)).size).toBe(total);
+      expect(everyone.length).toBeGreaterThanOrEqual(total);
+    } finally {
+      await admin.from('customers').delete().eq('full_name', batchName);
+    }
+  });
+
+  it('shows nothing to a signed-in user who is not an admin', async () => {
+    const { client } = await signedUpUser();
+    expect(await fetchCustomerList(client)).toEqual([]);
   });
 });
