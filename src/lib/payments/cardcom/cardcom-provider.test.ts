@@ -282,3 +282,24 @@ describe("CardcomProvider HTTP errors", () => {
     );
   });
 });
+
+describe("CardcomProvider logging", () => {
+  it("logs the response code but none of the customer's or card's details", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const provider = makeProvider(
+      stubFetch({
+        ResponseCode: 0,
+        Description: "OK",
+        TranzactionInfo: { CardOwnerName: "ישראל ישראלי", Last4CardDigits: 1234 },
+      }),
+    );
+
+    await provider.getResult("session-1");
+
+    const logged = JSON.stringify(info.mock.calls);
+    info.mockRestore();
+    expect(logged).toContain("OK");
+    expect(logged).not.toContain("ישראל ישראלי");
+    expect(logged).not.toContain("1234");
+  });
+});

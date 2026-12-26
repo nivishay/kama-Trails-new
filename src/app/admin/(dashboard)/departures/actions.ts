@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cancelDepartureWithRefunds } from "@/lib/admin/cancel-booking";
+import { getBookingsForDeparture } from "@/lib/admin/bookings";
+import { departureEditProblem } from "@/lib/admin/departure-rules";
+import { getDepartureById } from "@/lib/admin/departures";
 import { israelWallTimeToUtcIso } from "@/lib/format/timezone";
 import type { DepartureStatus } from "@/lib/catalog/types";
 
@@ -205,7 +208,17 @@ export async function updateDeparture(
   const supabase = await createSupabaseServerClient();
   let price: number;
   try {
-    price = await resolveTrailPrice(supabase, input.trail_id);
+    const [current, bookings] = await Promise.all([
+      getDepartureById(id),
+      getBookingsForDeparture(id),
+    ]);
+    if (!current) return { error: "היציאה לא נמצאה" };
+    const problem = departureEditProblem(current, input, bookings);
+    if (problem) return { error: problem };
+    // A private trip keeps the price agreed with the customer (#51).
+    price = current.is_private
+      ? current.price
+      : await resolveTrailPrice(supabase, input.trail_id);
   } catch (error) {
     return { error: (error as Error).message };
   }

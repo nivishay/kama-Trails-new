@@ -1,18 +1,14 @@
 import { isPastDate } from "@/lib/format/date";
 import { getAdminStats, type AdminStats } from "./stats";
 import { getAdminDepartures, type AdminDeparture } from "./departures";
-import { getDepartureBookingCounts } from "./bookings";
 
 // Assembles the hybrid dashboard (day-board + calendar) entirely from data that already exists:
-// stats, admin departures (with DB-computed free_spots), and per-departure booking counts. No new
-// tables or queries — the "needs attention" signals are derived here, per the redesign plan.
+// stats and admin departures (with DB-computed free_spots). No new tables or queries — the "needs attention" signals are derived here, per the redesign plan.
 
 /** A departure enriched with occupancy + attention flags for the dashboard. */
 export interface DashboardDeparture extends AdminDeparture {
   /** Occupied seats = capacity − free_spots (confirmed + unexpired holds). */
   booked: number;
-  /** Total bookings on the departure (from the counts rollup). */
-  bookings: number;
   /** Upcoming, open, and still short of its minimum → needs the admin to recruit or cancel (#52). */
   belowMinimum: boolean;
 }
@@ -31,10 +27,9 @@ export interface DashboardData {
 export async function getDashboardData(
   now: Date = new Date(),
 ): Promise<DashboardData> {
-  const [stats, departures, counts] = await Promise.all([
+  const [stats, departures] = await Promise.all([
     getAdminStats(),
     getAdminDepartures(),
-    getDepartureBookingCounts(),
   ]);
 
   const all: DashboardDeparture[] = departures.map((departure) => {
@@ -47,7 +42,6 @@ export async function getDashboardData(
     return {
       ...departure,
       booked,
-      bookings: counts.get(departure.id)?.bookings ?? 0,
       belowMinimum,
     };
   });

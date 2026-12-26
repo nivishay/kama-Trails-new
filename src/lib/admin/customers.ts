@@ -1,5 +1,6 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { fetchCustomerList, type CustomerListItem } from "./customer-list";
+import { isUuidLike } from "@/lib/ids";
+import { fetchCustomerList, type CustomerListPage } from "./customer-list";
 
 // Admin Customers view (SBC) — the deduplicated Customer list with per-person history
 // (DECISIONS #56, issue #34). Read-only slice: list + search by phone/email/name, and a
@@ -42,17 +43,19 @@ export interface CustomerLead {
   created_at: string;
 }
 
-/** The deduplicated customer list, optionally filtered by a name/email/phone search. */
-export async function listCustomers(
-  search?: string,
-): Promise<CustomerListItem[]> {
-  return fetchCustomerList(await createSupabaseServerClient(), search);
+/** A page of the deduplicated customer list, optionally filtered by a name/email/phone search. */
+export async function listCustomers(options: {
+  search?: string;
+  page?: number;
+}): Promise<CustomerListPage> {
+  return fetchCustomerList(await createSupabaseServerClient(), options);
 }
 
 /** One customer with their full bookings + leads history, or null if not found. */
 export async function getCustomerDetail(
   id: string,
 ): Promise<CustomerDetail | null> {
+  if (!isUuidLike(id)) return null;
   const supabase = await createSupabaseServerClient();
 
   const { data: customer, error } = await supabase

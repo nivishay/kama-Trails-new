@@ -1,15 +1,20 @@
 import { getLeads, type LeadStatus } from "@/lib/admin/leads";
+import { parsePageParam } from "@/lib/admin/paging";
+import { ISRAEL_TIME_ZONE } from "@/lib/format/timezone";
+import { Pager } from "../pager";
 import { setLeadStatus } from "./actions";
 
-const STATUS_STYLES: Record<LeadStatus, { label: string; className: string }> = {
-  new: { label: "חדשה", className: "bg-primary/15 text-primary" },
-  contacted: { label: "טופלה", className: "bg-amber-100 text-amber-700" },
-  closed: { label: "נסגרה", className: "bg-muted text-muted-foreground" },
-};
+const STATUS_STYLES: Record<LeadStatus, { label: string; className: string }> =
+  {
+    new: { label: "חדשה", className: "bg-primary/15 text-primary" },
+    contacted: { label: "טופלה", className: "bg-amber-100 text-amber-700" },
+    closed: { label: "נסגרה", className: "bg-muted text-muted-foreground" },
+  };
 
 const DATETIME_FORMAT = new Intl.DateTimeFormat("he-IL", {
   dateStyle: "short",
   timeStyle: "short",
+  timeZone: ISRAEL_TIME_ZONE,
 });
 
 function StatusBadge({ status }: { status: LeadStatus }) {
@@ -24,7 +29,15 @@ function StatusBadge({ status }: { status: LeadStatus }) {
 }
 
 /** One-click transition button (new → contacted → closed) rendered as a server-action form. */
-function StatusAction({ id, next, label }: { id: string; next: LeadStatus; label: string }) {
+function StatusAction({
+  id,
+  next,
+  label,
+}: {
+  id: string;
+  next: LeadStatus;
+  label: string;
+}) {
   return (
     <form action={setLeadStatus}>
       <input type="hidden" name="id" value={id} />
@@ -39,8 +52,17 @@ function StatusAction({ id, next, label }: { id: string; next: LeadStatus; label
   );
 }
 
-export default async function LeadsPage() {
-  const leads = await getLeads();
+export default async function LeadsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
+  const { page: pageParam } = await searchParams;
+  const {
+    rows: leads,
+    total,
+    page,
+  } = await getLeads(parsePageParam(pageParam));
 
   return (
     <div>
@@ -95,7 +117,11 @@ export default async function LeadsPage() {
 
               <div className="mt-3 flex gap-4 border-t border-border pt-3">
                 {lead.status === "new" && (
-                  <StatusAction id={lead.id} next="contacted" label="סמן כטופלה" />
+                  <StatusAction
+                    id={lead.id}
+                    next="contacted"
+                    label="סמן כטופלה"
+                  />
                 )}
                 {lead.status !== "closed" && (
                   <StatusAction id={lead.id} next="closed" label="סגור פנייה" />
@@ -108,6 +134,7 @@ export default async function LeadsPage() {
           ))}
         </div>
       )}
+      <Pager path="/admin/leads" page={page} total={total} />
     </div>
   );
 }

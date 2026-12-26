@@ -9,16 +9,33 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/** Resolve where "try again" should go: back to the same departure's checkout if we can. */
+interface TokenBooking {
+  departure_id: string;
+  status: string;
+  hold_expires_at: string | null;
+}
+
+/**
+ * Resolve where "try again" should go. While the seats are still held, to the payment page of that
+ * same booking: registering again would compete with the customer's own held seats, and the last
+ * ones would look sold out. Otherwise back to the departure's checkout.
+ */
 async function retryHref(token: string | undefined): Promise<string> {
   if (!token) return "/trails";
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.rpc("get_booking_by_token", {
     p_access_token: token,
   });
-  const departureId = (data as { departure_id: string }[] | null)?.[0]
-    ?.departure_id;
-  return departureId ? `/checkout?departure=${departureId}` : "/trails";
+  const booking = (data as TokenBooking[] | null)?.[0];
+  if (!booking) return "/trails";
+
+  const stillHeld =
+    booking.status === "held" &&
+    booking.hold_expires_at !== null &&
+    new Date(booking.hold_expires_at) > new Date();
+  return stillHeld
+    ? `/checkout/pay/${token}`
+    : `/checkout?departure=${booking.departure_id}`;
 }
 
 export default async function CheckoutFailedPage({

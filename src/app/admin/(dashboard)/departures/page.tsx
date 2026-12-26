@@ -32,7 +32,7 @@ function StatusBadge({ status }: { status: DepartureStatus }) {
   );
 }
 
-/** Toggle public registration on/off (#24). Hidden for cancelled/past departures. */
+/** Toggle public registration on/off (#24). Hidden for cancelled/past departures, and for private trips, which are never sold to the public. */
 function RegistrationToggle({
   id,
   status,
@@ -154,12 +154,14 @@ export default async function DeparturesPage() {
                           <Users className="size-3.5" />
                           הזמנות
                         </Link>
-                        {!past && departure.status !== "cancelled" && (
-                          <RegistrationToggle
-                            id={departure.id}
-                            status={departure.status}
-                          />
-                        )}
+                        {!past &&
+                          !departure.is_private &&
+                          departure.status !== "cancelled" && (
+                            <RegistrationToggle
+                              id={departure.id}
+                              status={departure.status}
+                            />
+                          )}
                       </div>
                     </td>
                   </tr>

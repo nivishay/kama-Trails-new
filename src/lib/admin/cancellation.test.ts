@@ -10,6 +10,11 @@ import {
 const NOW = new Date(2026, 8, 1, 10, 0, 0);
 
 describe("daysUntilDeparture", () => {
+  it("counts from the date in Israel, so the refund tier is right after midnight", () => {
+    const justAfterMidnightInIsrael = new Date("2026-08-31T22:30:00Z");
+    expect(daysUntilDeparture("2026-09-05", justAfterMidnightInIsrael)).toBe(4);
+  });
+
   it("counts a departure later today as 0 days out", () => {
     expect(daysUntilDeparture("2026-09-01", NOW)).toBe(0);
   });

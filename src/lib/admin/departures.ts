@@ -1,5 +1,7 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { DepartureStatus } from "@/lib/catalog/types";
+import { isUuidLike } from "@/lib/ids";
+import { fetchAllPages } from "@/lib/supabase/fetch-all-pages";
 
 /**
  * A departure as the admin sees it: raw stored status (drives the open/close toggle) plus the
@@ -57,12 +59,15 @@ const DEPARTURE_COLUMNS =
  */
 export async function getAdminDepartures(): Promise<AdminDeparture[]> {
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.rpc("list_departures_admin");
-
-  if (error) {
-    throw new Error(`Failed to load departures: ${error.message}`);
-  }
-  return (data ?? []) as unknown as AdminDeparture[];
+  return fetchAllPages<AdminDeparture>(
+    (from, to) =>
+      supabase
+        .rpc("list_departures_admin")
+        .order("date")
+        .order("id")
+        .range(from, to),
+    "Failed to load departures",
+  );
 }
 
 /** Trails for the form's picker, ordered for display. */
@@ -83,6 +88,7 @@ export async function getTrailOptions(): Promise<TrailOption[]> {
 export async function getDepartureById(
   id: string,
 ): Promise<DepartureRecord | null> {
+  if (!isUuidLike(id)) return null;
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("departures")

@@ -22,6 +22,11 @@ describe("formatHebrewWeekday", () => {
 });
 
 describe("isPastDate", () => {
+  it("follows the date in Israel, which changes hours before the server's", () => {
+    const justAfterMidnightInIsrael = new Date("2026-08-20T22:30:00Z");
+    expect(isPastDate("2026-08-20", justAfterMidnightInIsrael)).toBe(true);
+  });
+
   // Local-midnight constructor avoids timezone drift in the comparison.
   const today = new Date(2026, 7, 20); // 2026-08-20
 

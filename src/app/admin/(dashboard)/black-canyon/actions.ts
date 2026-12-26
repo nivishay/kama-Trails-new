@@ -1,6 +1,6 @@
 "use server";
 
-import { isUuidLike } from "@/lib/admin/black-canyon/ids";
+import { isUuidLike } from "@/lib/ids";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {

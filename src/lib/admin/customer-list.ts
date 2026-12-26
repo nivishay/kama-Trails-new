@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildCustomerSearchOr } from "./customer-search";
-import { fetchAllPages } from "./fetch-all-pages";
+import { fetchPage, type Page } from "./paging";
 
 // Takes the client as an argument (no Next.js import) so it can be tested against a real database.
 
@@ -30,28 +30,56 @@ type CustomerRow = Omit<CustomerListItem, "bookings_count" | "leads_count"> & {
   leads: EmbeddedCount;
 };
 
+export interface CustomerListPage extends Page<CustomerListItem> {
+  /** Customers flagged for review among all the matches, not just this page. */
+  flaggedTotal: number;
+}
+
 /**
- * Every customer matching the search (all of them without one). Customers flagged for review
- * (cross-match conflict) sort first so the admin sees them.
+ * One page of the customers matching the search (of all of them without one). Customers flagged for
+ * review (cross-match conflict) sort first so the admin sees them.
  */
 export async function fetchCustomerList(
   client: SupabaseClient,
-  search?: string,
-): Promise<CustomerListItem[]> {
+  { search, page = 1 }: { search?: string; page?: number } = {},
+): Promise<CustomerListPage> {
   const searchFilter = search ? buildCustomerSearchOr(search) : null;
 
-  const rows = await fetchAllPages<CustomerRow>((from, to) => {
-    const query = client.from("customers").select(CUSTOMER_LIST_SELECT);
-    return (searchFilter ? query.or(searchFilter) : query)
-      .order("needs_review", { ascending: false })
-      .order("created_at", { ascending: false })
-      .order("id")
-      .range(from, to);
-  }, "Failed to load customers");
+  const flaggedQuery = client
+    .from("customers")
+    .select("id", { count: "exact", head: true })
+    .eq("needs_review", true);
 
-  return rows.map(({ bookings, leads, ...customer }) => ({
-    ...customer,
-    bookings_count: bookings[0]?.count ?? 0,
-    leads_count: leads[0]?.count ?? 0,
-  }));
+  const [result, flagged] = await Promise.all([
+    fetchPage<CustomerRow>(
+      (from, to) => {
+        const query = client
+          .from("customers")
+          .select(CUSTOMER_LIST_SELECT, { count: "exact" });
+        return (searchFilter ? query.or(searchFilter) : query)
+          .order("needs_review", { ascending: false })
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(from, to);
+      },
+      page,
+      "Failed to load customers",
+    ),
+    searchFilter ? flaggedQuery.or(searchFilter) : flaggedQuery,
+  ]);
+  if (flagged.error) {
+    throw new Error(
+      `Failed to count flagged customers: ${flagged.error.message}`,
+    );
+  }
+
+  return {
+    ...result,
+    rows: result.rows.map(({ bookings, leads, ...customer }) => ({
+      ...customer,
+      bookings_count: bookings[0]?.count ?? 0,
+      leads_count: leads[0]?.count ?? 0,
+    })),
+    flaggedTotal: flagged.count ?? 0,
+  };
 }

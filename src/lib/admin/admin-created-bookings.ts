@@ -19,6 +19,8 @@ interface HeldAdminBooking {
 /** Map admin_create_booking DB errors to friendly Hebrew; keep the rest visible. */
 export function toAdminBookingMessage(message: string): string {
   if (/seats remaining/.test(message)) return "אין מספיק מקומות פנויים ליציאה";
+  if (/departure is cancelled/.test(message)) return "היציאה בוטלה, אי אפשר להוסיף לה משתתפים";
+  if (/too long/.test(message)) return "אחד מהפרטים ארוך מדי";
   if (/admin only/.test(message)) return "הפעולה מותרת למנהל בלבד";
   if (/name is required/.test(message)) return "יש להזין שם מלא";
   if (/phone is required/.test(message)) return "יש להזין מספר טלפון";

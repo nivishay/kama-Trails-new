@@ -287,7 +287,7 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
     198493 terminal** (Vercel env — see the credential-swap item above)._
 - [ ] Verify webhook **idempotency** under Cardcom retries in production (the
   `UNIQUE(provider, provider_ref)` on `payments` must make a retry a no-op, DECISIONS #38).
-- [ ] **Review the verbose Cardcom response logging before launch.** `CardcomProvider.post`
+- [x] **Review the verbose Cardcom response logging before launch.** _Done: only the response code and description are logged._ `CardcomProvider.post`
   logs every Cardcom response (`console.info("[cardcom] … response", data)`,
   `src/lib/payments/cardcom/cardcom-provider.ts`) to diagnose the checkout/charge path. The
   `GetLpResult` / receipt blocks can carry **customer PII**, so gate it to non-production (or
@@ -474,6 +474,18 @@ Status legend: `[ ]` open · `[x]` done · `[~]` in progress / partial.
   `test/reservation/profiles-role.integration.test.ts`. After applying, check in prod that no
   unexpected `profiles.role = 'admin'` rows exist (`select id, created_at from profiles where
   role = 'admin'`) and demote any you don't recognise.
+
+## December 2026 review (booking guards + admin scale)
+
+- [ ] **Apply `20261226120000_rls_is_admin_once.sql` and `20261226130000_booking_guards.sql`** to
+  Preview, then prod. The app works before and after; until then private trips stay readable through
+  the API and a paid booking can be cancelled from its link without a refund.
+- [ ] **No rate limit on registration.** `book_trip` is callable by anyone, so a script could hold
+  every seat of a departure for 40 minutes at a time. `submit_lead` can also be called directly, past
+  the contact form's rate limit. A real fix needs these RPCs to be reachable only from our server.
+- [ ] **A customer charged twice** (paid in two tabs) is flagged on the departure's bookings page, but
+  the second charge has to be refunded by hand in Cardcom; cancelling the booking would ask Cardcom
+  to return both amounts against one transaction.
 
 ## Black Canyon admin section (`bc_*`, design: `docs/black-canyon-admin-design.md`)
 

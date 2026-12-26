@@ -12,7 +12,7 @@ import {
   recordAuthorityPayment,
   updateReservation,
 } from "@/lib/admin/black-canyon/operations";
-import { isUuidLike } from "@/lib/admin/black-canyon/ids";
+import { isUuidLike } from "@/lib/ids";
 import { ils } from "@/lib/admin/black-canyon/money";
 import {
   MISSING_RECORD_ERROR,

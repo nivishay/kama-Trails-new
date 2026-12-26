@@ -7,7 +7,7 @@ import { ActionForm } from "@/components/admin/black-canyon/action-form";
 import { NumberField } from "@/components/admin/black-canyon/form-field";
 import { fetchBooking } from "@/lib/admin/black-canyon/queries";
 import { SEAT_STATUS } from "@/lib/admin/black-canyon/types";
-import { isUuidLike } from "@/lib/admin/black-canyon/ids";
+import { isUuidLike } from "@/lib/ids";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cancelBookingAction } from "../../../actions";
 import { dayPath } from "../../../paths";

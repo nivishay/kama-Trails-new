@@ -1,4 +1,6 @@
 import { createSupabasePublicClient } from "@/lib/supabase/public";
+import { fetchAllPages } from "@/lib/supabase/fetch-all-pages";
+import { isUuidLike } from "@/lib/ids";
 import type {
   DepartureAvailability,
   DepartureStatus,
@@ -70,14 +72,19 @@ export interface CheckoutDeparture {
 export async function getDepartureForCheckout(
   departureId: string,
 ): Promise<CheckoutDeparture | null> {
+  if (!isUuidLike(departureId)) return null;
   const supabase = createSupabasePublicClient();
-  const { data, error } = await supabase
-    .from("departures")
-    .select(
-      "id, trail_id, date, departure_time, price, status, trails(name, slug)",
-    )
-    .eq("id", departureId)
-    .maybeSingle();
+  const [{ data, error }, { data: freeSpots, error: freeError }] =
+    await Promise.all([
+      supabase
+        .from("departures")
+        .select(
+          "id, trail_id, date, departure_time, price, status, trails(name, slug)",
+        )
+        .eq("id", departureId)
+        .maybeSingle(),
+      supabase.rpc("free_spots", { p_departure_id: departureId }),
+    ]);
   if (error) {
     throw new Error(
       `Failed to load departure ${departureId}: ${error.message}`,
@@ -85,12 +92,6 @@ export async function getDepartureForCheckout(
   }
   if (!data) return null;
 
-  const { data: freeSpots, error: freeError } = await supabase.rpc(
-    "free_spots",
-    {
-      p_departure_id: departureId,
-    },
-  );
   if (freeError) {
     throw new Error(
       `Failed to load free spots for departure ${departureId}: ${freeError.message}`,
@@ -128,13 +129,13 @@ export async function getDeparturesForTrail(
   trailId?: string,
 ): Promise<DepartureAvailability[]> {
   const supabase = createSupabasePublicClient();
-  const { data, error } = await supabase.rpc("list_availability", {
-    p_trail_id: trailId ?? null,
-  });
-
-  if (error) {
-    const scope = trailId ? `trail ${trailId}` : "all trails";
-    throw new Error(`Failed to load departures for ${scope}: ${error.message}`);
-  }
-  return (data ?? []) as unknown as DepartureAvailability[];
+  return fetchAllPages<DepartureAvailability>(
+    (from, to) =>
+      supabase
+        .rpc("list_availability", { p_trail_id: trailId ?? null })
+        .order("date")
+        .order("id")
+        .range(from, to),
+    `Failed to load departures for ${trailId ? `trail ${trailId}` : "all trails"}`,
+  );
 }
